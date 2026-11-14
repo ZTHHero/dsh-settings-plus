@@ -1,0 +1,66 @@
+{
+  "name": "dsh-settings-plus",
+  "version": "1.0.0",
+  "description": "Adds a Settings Enhanced section with a send shortcut, default workspace switching, permanent session deletion, Windows window position/size memory, and a DeepSeek model-card switch.",
+  "type": "module",
+  "main": "lib/index.js",
+  "exports": {
+    ".": "./lib/index.js",
+    "./client": "./lib/client.js",
+    "./switch": "./lib/switch.js",
+    "./cordis.patch.yml": "./cordis.patch.yml",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg",
+    "./package.json": "./package.json"
+  },
+  "scripts": {
+    "test": "node --test test/"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-settings",
+        "@deepseek-ai/dsh-client-ui-conversation",
+        "@deepseek-ai/dsh-client-ui-workspace"
+      ]
+    }
+  },
+  "files": [
+    "lib",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "icon.svg",
+    "CHANGELOG.md"
+  ],
+  "dependencies": {
+    "@deepseek-ai/schemastery": "~3.19.0"
+  },
+  "peerDependencies": {
+    "@deepseek-ai/cordis": "~4.1.0"
+  },
+  "engines": {
+    "dsh": ">=0.2.0"
+  },
+  "keywords": [
+    "dsh",
+    "dsh-plugin",
+    "deepseek-harness",
+    "settings",
+    "workspace",
+    "window",
+    "session"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ZTH-zero/dsh-settings-plus.git"
+  },
+  "homepage": "https://github.com/ZTH-zero/dsh-settings-plus#readme",
+  "bugs": {
+    "url": "https://github.com/ZTH-zero/dsh-settings-plus/issues"
+  },
+  "license": "MIT"
+}
