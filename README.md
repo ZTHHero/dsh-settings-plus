@@ -1,77 +1,127 @@
-﻿# 璁剧疆澧炲己锛坉sh-settings-plus锛?
-缁?DeepSeek Harness 琛ヤ笂涓€浜涘師鐢熻缃噷娌℃湁鐨勮兘鍔涳細鍙戦€佸揩鎹烽敭銆侀粯璁ゅ伐浣滃尯鍒囨崲銆佹案涔呭垹闄や細璇濄€佺獥鍙ｄ綅缃?澶у皬璁板繂锛屼互鍙婇殣钘忔ā鍨嬭缃噷鐨?DeepSeek 鎻愪緵鏂瑰崱鐗囥€?
-鎻掍欢浠?**profile bundle** 瀹夎銆傚畨瑁呭悗锛岃缃乏渚т細鏂板涓€涓嫭绔嬬殑 **璁剧疆澧炲己** 鍒嗗尯锛岄〉闈㈡爣棰樻梺鏄剧ず褰撳墠鐗堟湰銆?
-> Settings Enhanced for DeepSeek Harness 鈥?send shortcut, deferred default-workspace switch, permanent session deletion, window position/size memory on Windows, and a DeepSeek provider-card switch.
+# 设置增强（dsh-settings-plus）
 
-鐗堟湰鍙樻洿瑙?[CHANGELOG.md](CHANGELOG.md)銆?
-## 鍔熻兘
+给 DeepSeek Harness 补上一些原生设置里没有的能力：发送快捷键、默认工作区切换、永久删除会话、窗口位置/大小记忆，以及隐藏模型设置里的 DeepSeek 提供方卡片。
 
-### 1. 鍙戦€佸揩鎹烽敭
+插件以 **profile bundle** 安装。安装后，设置左侧会新增一个独立的 **设置增强** 分区，页面标题旁显示当前版本。
 
-鍦?**璁剧疆 鈫?璁剧疆澧炲己** 涓€夋嫨鍙戦€佹秷鎭殑鎸夐敭锛?
-- `Enter` 鍙戦€侊紝`Shift+Enter` 鎹㈣锛堥粯璁わ級锛?- `Ctrl/Cmd+Enter` 鍙戦€侊紝`Enter` 鎹㈣銆?
-閫夋嫨鎺т欢澶嶅埢 DSH 鍘熺敓鐨勯€夋嫨鎸夐挳銆佸彸渚?chevron銆佽彍鍗曞唴閫変腑鎵撳嬀锛屼笉浣跨敤娴忚鍣ㄥ師鐢?`<select>`銆?
-### 2. 榛樿宸ヤ綔鍖虹洰褰?
-閫夋嫨涓€涓洰褰曚綔涓洪粯璁ゅ伐浣滃尯锛?
-- 閫夋嫨鍚庝細寮瑰嚭纭妗嗭紱
-- 鐪熸鐨勭洰褰曞垏鎹㈠拰浼氳瘽杩佺Щ鍦?*閫€鍑哄簲鐢ㄦ椂**鎵ц锛?- 涓嬫鍚姩鏃?Host 浼氭妸缁撴灉鍐欏洖璁剧疆锛氭垚鍔熸樉绀烘柊鐩綍骞舵竻鎺夊緟閲嶅惎鎻愮ず锛屽け璐ユ樉绀哄師鍥狅紱
-- 鏃ч粯璁ゅ伐浣滃尯閲屾病杩佺Щ瀹岀殑浼氳瘽浼氬湪涓嬫閫€鍑烘椂缁х画灏濊瘯銆?
-DSH 娌℃湁鈥滀慨鏀瑰伐浣滃尯璺緞鈥濈殑鎺ュ彛锛屽洜姝よ繖涓姛鑳介渶瑕佸湪閫€鍑烘椂鏀瑰啓宸ヤ綔鍖烘敞鍐岃〃銆佽縼绉讳細璇濇棩蹇椾笌鎶曞奖缂撳瓨銆?
-### 3. 姘镐箙鍒犻櫎浼氳瘽
+> Settings Enhanced for DeepSeek Harness — send shortcut, deferred default-workspace switch, permanent session deletion, window position/size memory on Windows, and a DeepSeek provider-card switch.
 
-浼氳瘽琛岀殑銆屸€︺€嶈彍鍗曢噷鏂板銆屽垹闄や細璇濄€嶏細
+版本变更见 [CHANGELOG.md](CHANGELOG.md)。
 
-- 鍏堝綊妗ｏ紝鍐嶄粠纾佺洏鍒犻櫎浼氳瘽鏃ュ織涓庢姇褰辩紦瀛橈紱
-- 閫変腑鐨勪細璇濅篃鑳藉垹锛氬垹瀹岃嚜鍔ㄨ烦鍒板畠鍚庨潰閭ｄ釜浼氳瘽锛涘鏋滃畠宸茬粡鏄渶鍚庝竴涓紝灏卞湪鍚屼竴宸ヤ綔鍖烘柊寤轰竴涓細璇濓紱
-- 褰掓。鍜屽垹闄ゅ湪鍚屼竴缁勮彍鍗曢〉鑴氫腑锛岀揣璺熷湪鍘熺敓銆屽綊妗ｃ€嶅悗闈€?
-### 4. 绐楀彛浣嶇疆鍜屽ぇ灏忥紙Windows Desktop锛?
-鍦?Windows 妗岄潰绔浣忎富绐楀彛鐨勪綅缃€佸ぇ灏忓拰鏈€澶у寲鐘舵€侊紝榛樿寮€鍚細
+## 功能
 
-- 鍚姩鏃跺湪 shell 鏄剧ず绐楀彛涔嬪墠**鍚屾鎭㈠**锛岀涓€甯у氨鏄笂娆＄殑澶у皬锛屼笉浼氬厛鍑虹幇榛樿澶у皬鍐嶈烦鍙橈紱
-- 杩愯鏈熼棿甯搁┗ watcher锛岀Щ鍔ㄣ€佺缉鏀俱€佹渶澶у寲/杩樺師鍚庣珛鍗冲啓鍥烇紱
-- 鍏抽棴鍒版墭鐩樻垨姝ｅ父閫€鍑烘椂浠嶄細淇濆瓨锛屾渶灏忓寲閫€鍑轰篃鑳借褰曠湡瀹炰綅缃紱
-- 淇濆瓨鐨勪綅缃笉鍦ㄤ换浣曟樉绀哄櫒涓婃椂锛屼細灞呬腑鍒颁富鏄剧ず鍣紱
-- 鍙湪璁剧疆閲岀敤銆岃浣忕獥鍙ｄ綅缃拰澶у皬銆嶅紑鍏冲叧闂紱鍏抽棴鍚庝笉璁板綍銆佷笉鎭㈠銆?
-鏅€?`dsh web` 娴忚鍣ㄣ€乵acOS 鍜?Linux 浼氳嚜鍔ㄨ烦杩囪繖涓姛鑳姐€?
-### 5. 闅愯棌妯″瀷璁剧疆涓殑 DeepSeek 閫夐」
+### 1. 发送快捷键
 
-鍦?**璁剧疆 鈫?妯″瀷** 涓殣钘忔樉绀哄悕涓?`DeepSeek` 鐨勬彁渚涙柟鍗＄墖锛屼繚鐣?`DeepSeek璐﹀彿`锛?
-- 榛樿鍏抽棴锛?- 鎵撳紑銆岄殣钘忚缃腑鐨?DeepSeek 閫夐」銆嶅悗鍗＄墖绔嬪嵆闅愯棌锛?- 闅愯棌閫氳繃棰勫厛涓嶅彲瑙?+ 鍚屾鎵弿瀹炵幇锛屽垏鎹㈡ā鍨嬮〉鏃朵笉浼氬厛闂嚭 DeepSeek 鍐嶆秷澶憋紱
-- 鍙奖鍝?UI 鍙鎬э紝涓嶄細鍒犻櫎鎻愪緵鏂癸紝涔熶笉褰卞搷妯″瀷璋冪敤銆?
-### 6. 璁剧疆鍒嗗尯涓庣増鏈?
-鎵€鏈夋彃浠惰缃泦涓湪 **璁剧疆 鈫?璁剧疆澧炲己**锛岄〉闈㈤《閮ㄦ爣鏄庛€屼互涓嬭缃敱 dsh-settings-plus 鎻掍欢鎻愪緵銆嶏紝骞舵樉绀哄綋鍓嶆彃浠剁増鏈€?
-## 瀹炵幇瑕佺偣
+在 **设置 → 设置增强** 中选择发送消息的按键：
 
-- **Bundle 瀹夎**锛歚package.json` 澹版槑 `dsh.bundle.patch`锛屽寘鍐?`cordis.patch.yml` 鎻掑叆 `dsh-settings-plus` 琛岋紱profile 閫氳繃 `dsh.profile.bundles` 閫変腑瀹冦€傚鎴风閫氳繃 `dsh.client` 鎻愪緵 Web UI銆?- **Host 鍗婁晶**锛坄lib/index.js`銆乣switch.js`銆乣profile-state.js`銆乣window-state.js`锛夛細
-  - 澹版槑璁剧疆 schema锛?  - 澶勭悊浼氳瘽鍒犻櫎璇锋眰锛?  - 鍦ㄩ€€鍑烘椂鎵ц榛樿宸ヤ綔鍖哄垏鎹㈠拰浼氳瘽杩佺Щ锛?  - 绠＄悊绐楀彛璁板繂鍜岃法杩涚▼鐘舵€併€?- **Client 鍗婁晶**锛坄lib/client.js`锛夛細
-  - 娉ㄥ唽 `settings.section` 璁剧疆鍒嗗尯锛?  - 娉ㄥ唽浼氳瘽鍙抽敭鑿滃崟椤癸紱
-  - 閫氳繃 `configForms` 璇诲啓鎻掍欢璁剧疆锛?  - 鍦ㄦā鍨嬭缃〉鍋?DeepSeek 鍗＄墖鐨勫彲瑙佹€у鐞嗐€?- **鍞竴鐘舵€佹枃浠?*锛歚<profile>/.dsh-settings-plus/state.json`銆傞噷闈㈠寘鍚粯璁ゅ伐浣滃尯鍒囨崲璁拌处銆乣rememberWindow`銆乣hideDeepSeekModel` 鍜屼笂娆＄獥鍙?`window`銆侶ost 涓?PowerShell watcher 閫氳繃 `state.json.lock` 鐩綍涓茶鍖栧啓鍏ャ€?- **绐楀彛璁板繂**锛歱rofile 鎻掍欢娌℃湁 Electron BrowserWindow API锛屽洜姝ら€氳繃鍖呭唴 PowerShell 鑴氭湰璋冪敤 Win32 绐楀彛 API銆侶ost 鍚姩鏃跺悓姝ユ仮澶嶏紝涔嬪悗鐢?watcher 鎸佺画淇濆瓨锛沇indows 涓撶敤銆?- **DeepSeek 闅愯棌**锛氬師鐢熸ā鍨嬭缃妸 provider 娓叉煋鎴愬甫 `rowName` 鐨?`li`锛涜处鍙峰崱鐗囬澶栧甫 `accountStatus`銆傛彃浠跺厛鐢ㄦ牱寮忔妸 provider 鍗＄墖璁句负涓嶅彲瑙侊紝MutationObserver 鍚屾鎵弿鍚庡彧鏄剧ず闈炵洰鏍囧崱鐗囷紝浠庤€屼繚鐣?`DeepSeek璐﹀彿` 骞舵秷闄ら棯鐑併€?- **鏃犵綉缁滆姹?*锛氭彃浠朵笉鍚戝閮ㄥ彂閫佹暟鎹紱鐘舵€佸彧淇濆瓨鍦ㄦ湰鍦?profile銆?
-## 瀹夎
+- `Enter` 发送，`Shift+Enter` 换行（默认）；
+- `Ctrl/Cmd+Enter` 发送，`Enter` 换行。
 
-### 浠?GitHub 瀹夎
+选择控件复刻 DSH 原生的选择按钮、右侧 chevron、菜单内选中打勾，不使用浏览器原生 `<select>`。
 
-鍦?DSH 鐨?**Add plugin** 鍚戝涓～鍐欙細
+### 2. 默认工作区目录
+
+选择一个目录作为默认工作区：
+
+- 选择后会弹出确认框；
+- 真正的目录切换和会话迁移在**退出应用时**执行；
+- 下次启动时 Host 会把结果写回设置：成功显示新目录并清掉待重启提示，失败显示原因；
+- 旧默认工作区里没迁移完的会话会在下次退出时继续尝试。
+
+DSH 没有“修改工作区路径”的接口，因此这个功能需要在退出时改写工作区注册表、迁移会话日志与投影缓存。
+
+### 3. 永久删除会话
+
+会话行的「…」菜单里新增「删除会话」：
+
+- 先归档，再从磁盘删除会话日志与投影缓存；
+- 选中的会话也能删：删完自动跳到它后面那个会话；如果它已经是最后一个，就在同一工作区新建一个会话；
+- 归档和删除在同一组菜单页脚中，紧跟在原生「归档」后面。
+
+### 4. 窗口位置和大小（Windows Desktop）
+
+在 Windows 桌面端记住主窗口的位置、大小和最大化状态，默认开启：
+
+- 启动时在 shell 显示窗口之前**同步恢复**，第一帧就是上次的大小，不会先出现默认大小再跳变；
+- 运行期间常驻 watcher，移动、缩放、最大化/还原后立即写回；
+- 关闭到托盘或正常退出时仍会保存，最小化退出也能记录真实位置；
+- 保存的位置不在任何显示器上时，会居中到主显示器；
+- 可在设置里用「记住窗口位置和大小」开关关闭；关闭后不记录、不恢复。
+
+普通 `dsh web` 浏览器、macOS 和 Linux 会自动跳过这个功能。
+
+### 5. 隐藏模型设置中的 DeepSeek 选项
+
+在 **设置 → 模型** 中隐藏显示名为 `DeepSeek` 的提供方卡片，保留 `DeepSeek账号`：
+
+- 默认关闭；
+- 打开「隐藏设置中的 DeepSeek 选项」后卡片立即隐藏；
+- 隐藏通过预先不可见 + 同步扫描实现，切换模型页时不会先闪出 DeepSeek 再消失；
+- 只影响 UI 可见性，不会删除提供方，也不影响模型调用。
+
+### 6. 设置分区与版本
+
+所有插件设置集中在 **设置 → 设置增强**，页面顶部标明「以下设置由 dsh-settings-plus 插件提供」，并显示当前插件版本。
+
+## 实现要点
+
+- **Bundle 安装**：`package.json` 声明 `dsh.bundle.patch`，包内 `cordis.patch.yml` 插入 `dsh-settings-plus` 行；profile 通过 `dsh.profile.bundles` 选中它。客户端通过 `dsh.client` 提供 Web UI。
+- **Host 半侧**（`lib/index.js`、`switch.js`、`profile-state.js`、`window-state.js`）：
+  - 声明设置 schema；
+  - 处理会话删除请求；
+  - 在退出时执行默认工作区切换和会话迁移；
+  - 管理窗口记忆和跨进程状态。
+- **Client 半侧**（`lib/client.js`）：
+  - 注册 `settings.section` 设置分区；
+  - 注册会话右键菜单项；
+  - 通过 `configForms` 读写插件设置；
+  - 在模型设置页做 DeepSeek 卡片的可见性处理。
+- **唯一状态文件**：`<profile>/.dsh-settings-plus/state.json`。里面包含默认工作区切换记账、`rememberWindow`、`hideDeepSeekModel` 和上次窗口 `window`。Host 与 PowerShell watcher 通过 `state.json.lock` 目录串行化写入。
+- **窗口记忆**：profile 插件没有 Electron BrowserWindow API，因此通过包内 PowerShell 脚本调用 Win32 窗口 API。Host 启动时同步恢复，之后由 watcher 持续保存；Windows 专用。
+- **DeepSeek 隐藏**：原生模型设置把 provider 渲染成带 `rowName` 的 `li`；账号卡片额外带 `accountStatus`。插件先用样式把 provider 卡片设为不可见，MutationObserver 同步扫描后只显示非目标卡片，从而保留 `DeepSeek账号` 并消除闪烁。
+- **无网络请求**：插件不向外部发送数据；状态只保存在本地 profile。
+
+## 安装
+
+### 从 GitHub 安装
+
+在 DSH 的 **Add plugin** 向导中填写：
 
 ```text
 github:ZTH-zero/dsh-settings-plus
 ```
 
-鐐瑰嚮 Install銆備篃鍙互浣跨敤 `dsh` CLI锛?
+点击 Install。也可以使用 `dsh` CLI：
+
 ```sh
 dsh plugin --profile desktop add github:ZTH-zero/dsh-settings-plus
 ```
 
-鎶?`ZTH-zero` 鎹㈡垚 GitHub 鐢ㄦ埛鍚嶆垨缁勭粐锛宍desktop` 鎹㈡垚浣犵殑 profile 鍚嶃€?
-瀹夎鍚庨噸鍚?DSH 鎴栧埛鏂伴〉闈細璁剧疆宸︿晶浼氬嚭鐜?**璁剧疆澧炲己**銆傛彃浠舵寜 profile 瀹夎锛屽垏鎹?profile 鍚庨渶瑕佸湪璇?profile 閲岄噸鏂板畨瑁呫€?
-## 浣跨敤
+把 `<owner>` 换成 GitHub 用户名或组织，`desktop` 换成你的 profile 名。
 
-- **璁剧疆 鈫?璁剧疆澧炲己**锛氬彂閫佸揩鎹烽敭銆侀粯璁ゅ伐浣滃尯銆佺獥鍙ｈ蹇嗗紑鍏炽€丏eepSeek 闅愯棌寮€鍏炽€?- **榛樿鍊?*锛?  - 鍙戦€佸揩鎹烽敭锛歚Enter` 鍙戦€侊紱
-  - 璁颁綇绐楀彛浣嶇疆鍜屽ぇ灏忥細寮€鍚紱
-  - 闅愯棌璁剧疆涓殑 DeepSeek 閫夐」锛氬叧闂€?- **绐楀彛璁板繂寮€鍏?*锛氬叧闂悗绔嬪嵆鍋滄璁板綍/鎭㈠锛涢噸鏂版墦寮€鏃跺厛璁板綍褰撳墠绐楀彛锛屽啀缁х画璺熻釜銆?- **DeepSeek 闅愯棌寮€鍏?*锛氶粯璁ゅ叧闂紱鎵撳紑鍚?`DeepSeek` 鍗＄墖闅愯棌锛宍DeepSeek璐﹀彿` 濮嬬粓淇濈暀銆?- **榛樿宸ヤ綔鍖?*锛氶€夋嫨鐩綍鍚庨渶閫€鍑哄簲鐢ㄥ啀鍚姩锛屽垏鎹㈠拰浼氳瘽杩佺Щ鎵嶄細鎵ц銆?- **鐘舵€佹枃浠?*锛歚<profile>/.dsh-settings-plus/state.json`锛涘垹闄ゅ畠鍙互娓呴櫎绐楀彛璁板繂鍜岄粯璁ゅ伐浣滃尯璁拌处銆?
-## 鍗歌浇
+安装后重启 DSH 或刷新页面：设置左侧会出现 **设置增强**。插件按 profile 安装，切换 profile 后需要在该 profile 里重新安装。
 
-1. 鎵撳紑 DSH 鐨?**鎻掍欢 鈫?宸插畨瑁?*锛?2. 鎵惧埌 **璁剧疆澧炲己 / dsh-settings-plus**锛岄€夋嫨 **鍗歌浇 / 绉婚櫎**锛?3. 閲嶅惎 DSH銆?
-鍗歌浇鍚庯細
+## 使用
 
-- 鎻掍欢涓嶅啀鍑虹幇鍦ㄨ缃噷锛?- 绐楀彛璁板繂 watcher 浼氶殢搴旂敤閫€鍑哄仠姝紱
-- 濡傞渶褰诲簳娓呴櫎鏈湴鏁版嵁锛屽垹闄?`<profile>/.dsh-settings-plus/` 鐩綍锛?- 宸蹭笅杞界殑 `.tgz` 瀹夎鍖呭彲浠ュ垹闄わ紝瀹冧笉鍙備笌杩愯鏃躲€?
+- **设置 → 设置增强**：发送快捷键、默认工作区、窗口记忆开关、DeepSeek 隐藏开关。
+- **默认值**：
+  - 发送快捷键：`Enter` 发送；
+  - 记住窗口位置和大小：开启；
+  - 隐藏设置中的 DeepSeek 选项：关闭。
+- **窗口记忆开关**：关闭后立即停止记录/恢复；重新打开时先记录当前窗口，再继续跟踪。
+- **DeepSeek 隐藏开关**：默认关闭；打开后 `DeepSeek` 卡片隐藏，`DeepSeek账号` 始终保留。
+- **默认工作区**：选择目录后需退出应用再启动，切换和会话迁移才会执行。
+- **状态文件**：`<profile>/.dsh-settings-plus/state.json`；删除它可以清除窗口记忆和默认工作区记账。
+
+## 卸载
+
+1. 打开 DSH 的 **插件 → 已安装**；
+2. 找到 **设置增强 / dsh-settings-plus**，选择 **卸载 / 移除**；
+3. 重启 DSH。
+
+卸载后：
+
+- 插件不再出现在设置里；
+- 窗口记忆 watcher 会随应用退出停止；
+- 如需彻底清除本地数据，删除 `<profile>/.dsh-settings-plus/` 目录；
+- 已下载的 `.tgz` 安装包可以删除，它不参与运行时。
