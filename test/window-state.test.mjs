@@ -6,17 +6,28 @@ import test from "node:test";
 import { ensureProfileState, readProfileState } from "../lib/profile-state.js";
 import {
   isDesktopWindows,
+  isWindowWatcherStarted,
   remembersWindow,
   restoreWindowState,
   saveWindowState,
+  saveWindowStateAsync,
+  startWindowWatcher,
   windowLogFile,
   windowStateFile,
 } from "../lib/window-state.js";
 
-test("window placement is inert outside the packaged Windows desktop Host", () => {
+test("window placement is inert outside the packaged Windows desktop Host", async () => {
   assert.equal(isDesktopWindows(), false);
   assert.equal(restoreWindowState("C:/profile"), false);
   assert.equal(saveWindowState("C:/profile"), false);
+  assert.equal(saveWindowStateAsync("C:/profile") instanceof Promise, true);
+  assert.equal(await saveWindowStateAsync("C:/profile"), false);
+});
+
+test("the watcher owns persistence only after it actually started", () => {
+  assert.equal(isWindowWatcherStarted(), false);
+  assert.equal(startWindowWatcher("C:/profile"), false);
+  assert.equal(isWindowWatcherStarted(), false);
 });
 
 test("window placement lives in the one profile document", () => {

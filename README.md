@@ -52,8 +52,8 @@ DSH 没有“修改工作区路径”的接口，因此这个功能需要在退�
 在 Windows 桌面端记住主窗口的位置、大小和最大化状态，默认开启：
 
 - 启动时在 shell 显示窗口之前**同步恢复**，第一帧就是上次的大小，不会先出现默认大小再跳变；
-- 运行期间常驻 watcher，移动、缩放、最大化/还原后立即写回；
-- 关闭到托盘或正常退出时仍会保存，最小化退出也能记录真实位置；
+- 运行期间常驻 watcher，移动、缩放、最大化/还原后立即写回（约 300ms 内落盘）；
+- 关闭到托盘或正常退出时，由 watcher 负责最后一次写入；退出钩子不再启动 PowerShell，所以退出不会拖住单实例锁——退出后立刻双击图标也能正常打开；
 - 保存的位置不在任何显示器上时，会居中到主显示器；
 - 可在设置里用「记住窗口位置和大小」开关关闭；关闭后不记录、不恢复。
 
@@ -87,7 +87,7 @@ DSH 没有“修改工作区路径”的接口，因此这个功能需要在退�
   - 在模型设置页做 DeepSeek 卡片的可见性处理。
 - **唯一状态文件**：`<profile>/.dsh-settings-plus/state.json`。里面包含默认工作区切换记账、`rememberWindow`、`hideDeepSeekModel` 和上次窗口 `window`。Host 与 PowerShell watcher 通过 `state.json.lock` 目录串行化写入。
 - **移动会话**：Client 通过子菜单把 `{sessionId, targetPath}` 加入 config 的 `moveRequests`；Host 退出钩子调用 `moveSessionToWorkspace` 迁移存储并更新 workspace 记录，成功的请求从队列清除，失败的请求保留到下次退出重试。
-- **窗口记忆**：profile 插件没有 Electron BrowserWindow API，因此通过包内 PowerShell 脚本调用 Win32 窗口 API。Host 启动时同步恢复，之后由 watcher 持续保存；Windows 专用。
+- **窗口记忆**：profile 插件没有 Electron BrowserWindow API，因此通过包内 PowerShell 脚本调用 Win32 窗口 API。Host 启动时同步恢复（代价是一次 PowerShell 冷启动，约 1.5 秒），之后由 watcher 持续保存；Windows 专用。退出时**不再**同步调用 PowerShell：桌面 shell 会一直等到 Host 退出才 `app.quit()`，而单实例锁要到 Electron 主进程退出才释放，退出钩子里的 `spawnSync` 会让这段时间变成 1.5 秒以上，期间双击图标启动的新实例会静默退出。placement 由 watcher 负责落盘，`window.log` 里能看到 `saved` / `final save`、`exit hook ...ms` 记录。
 - **DeepSeek 隐藏**：原生模型设置把 provider 渲染成带 `rowName` 的 `li`；账号卡片额外带 `accountStatus`。插件先用样式把 provider 卡片设为不可见，MutationObserver 同步扫描后只显示非目标卡片，从而保留 `DeepSeek账号` 并消除闪烁。
 - **无网络请求**：插件不向外部发送数据；状态只保存在本地 profile。
 

@@ -302,8 +302,25 @@ function Set-WindowPlacement([IntPtr]$window, $state) {
 }
 
 if ($Mode -eq 'watch') {
+    # 300ms keeps the in-memory placement within a third of a second of the
+    # window without measurable CPU cost; this process, not the Host exit hook,
+    # performs the final write, so the sampling has to stay this tight.
+    $PollMilliseconds = 300
     $mutex = New-Object System.Threading.Mutex($false, 'Local\dsh-settings-plus-window-watch')
-    if (-not $mutex.WaitOne(0)) { Write-WindowLog 'watch already running'; exit 0 }
+    # A session started right after quitting can meet the previous watcher,
+    # which lives on until its own Host disappears. Wait it out instead of
+    # leaving the new session without any placement persistence.
+    $owned = $mutex.WaitOne(0)
+    $mutexDeadline = (Get-Date).AddSeconds(5)
+    while (-not $owned -and (Get-Date) -lt $mutexDeadline) {
+        Start-Sleep -Milliseconds 200
+        $owned = $mutex.WaitOne(0)
+    }
+    if (-not $owned) {
+        Write-WindowLog 'watch already running'
+        $mutex.Dispose()
+        exit 0
+    }
     try {
         Write-WindowLog "watch started mainPid=$MainPid state=$StatePath"
         if (-not (Test-RememberWindow)) {
@@ -312,23 +329,34 @@ if ($Mode -eq 'watch') {
         }
         $last = $null
         $applied = $false
+        $saveOnExit = $false
         while ($true) {
             $process = Get-Process -Id $MainPid -ErrorAction SilentlyContinue
-            if ($null -eq $process) { Write-WindowLog 'main process exited'; break }
+            if ($null -eq $process) {
+                $saveOnExit = $true
+                Write-WindowLog 'main process exited'
+                break
+            }
             if (-not (Test-RememberWindow)) {
                 Write-WindowLog 'watch stopped: rememberWindow=false'
                 break
             }
             $window = [DshWindowState]::FindMainWindow($MainPid)
             if ($window -eq [IntPtr]::Zero) {
-                Start-Sleep -Milliseconds 1000
+                Start-Sleep -Milliseconds $PollMilliseconds
                 continue
             }
             if (-not $applied) {
                 $saved = Read-WindowState
                 if ($null -ne $saved -and [int]$saved.width -ge 520 -and [int]$saved.height -ge 600) {
-                    Set-WindowPlacement $window $saved
-                    Write-WindowLog ("restored left={0} top={1} width={2} height={3} maximized={4}" -f $saved.left, $saved.top, $saved.width, $saved.height, $saved.maximized)
+                    # The Host already restored synchronously before the shell
+                    # showed the window; only apply when something changed in
+                    # between (a failed restore, or a move during startup).
+                    $current = Get-WindowPlacement $window
+                    if (-not (Test-SamePlacement $saved $current)) {
+                        Set-WindowPlacement $window $saved
+                        Write-WindowLog ("restored left={0} top={1} width={2} height={3} maximized={4}" -f $saved.left, $saved.top, $saved.width, $saved.height, $saved.maximized)
+                    }
                     $last = $saved
                 }
                 $applied = $true
@@ -339,7 +367,7 @@ if ($Mode -eq 'watch') {
                     $script:PendingMaximize = $false
                     Write-WindowLog 'maximized after show'
                 } else {
-                    Start-Sleep -Milliseconds 1000
+                    Start-Sleep -Milliseconds $PollMilliseconds
                     continue
                 }
             }
@@ -349,9 +377,17 @@ if ($Mode -eq 'watch') {
                 Write-WindowLog ("saved left={0} top={1} width={2} height={3} maximized={4}" -f $current.left, $current.top, $current.width, $current.height, $current.maximized)
                 $last = $current
             }
-            Start-Sleep -Milliseconds 1000
+            Start-Sleep -Milliseconds $PollMilliseconds
         }
     } finally {
+        # Best-effort last write. The app usually tears this process down with
+        # the Host, so the per-change save above is what persists the placement
+        # in practice; this covers a watcher that outlives its Host until
+        # 'main process exited' is observed here.
+        if ($saveOnExit -and $null -ne $last) {
+            Write-WindowState $last
+            Write-WindowLog ("final save left={0} top={1} width={2} height={3} maximized={4}" -f $last.left, $last.top, $last.width, $last.height, $last.maximized)
+        }
         $mutex.ReleaseMutex()
         $mutex.Dispose()
     }
