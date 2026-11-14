@@ -88,18 +88,10 @@ DSH 没有“修改工作区路径”的接口，因此这个功能需要在退�
 在 DSH 的 **Add plugin** 向导中填写：
 
 ```text
-github:ZTH-zero/dsh-settings-plus
+https://github.com/ZTH-zero/dsh-settings-plus
 ```
 
-点击 Install。也可以使用 `dsh` CLI：
-
-```sh
-dsh plugin --profile desktop add github:ZTH-zero/dsh-settings-plus
-```
-
-把 `<owner>` 换成 GitHub 用户名或组织，`desktop` 换成你的 profile 名。
-
-安装后重启 DSH 或刷新页面：设置左侧会出现 **设置增强**。插件按 profile 安装，切换 profile 后需要在该 profile 里重新安装。
+点击 Install，安装完成后重启 DSH 或刷新页面：设置左侧会出现 **设置增强**。插件按 profile 安装，切换 profile 后需要在该 profile 里重新安装。
 
 ## 使用
 
@@ -123,5 +115,4 @@ dsh plugin --profile desktop add github:ZTH-zero/dsh-settings-plus
 
 - 插件不再出现在设置里；
 - 窗口记忆 watcher 会随应用退出停止；
-- 如需彻底清除本地数据，删除 `<profile>/.dsh-settings-plus/` 目录；
-- 已下载的 `.tgz` 安装包可以删除，它不参与运行时。
+- 如需彻底清除本地数据，删除 `<profile>/.dsh-settings-plus/` 目录。
