@@ -5,8 +5,10 @@ import { join } from "node:path";
 import test from "node:test";
 import { zstdCompressSync, zstdDecompressSync } from "node:zlib";
 import {
+  applyPendingSessionMoves,
   applyPendingSwitch,
   canonicalDirectory,
+  moveSessionToWorkspace,
   projectKey,
   readJson,
   readSwitchState,
@@ -219,6 +221,87 @@ test("switch moves sessions to the correct bucket, rewrites caches and settles t
     assert.equal(again.switched, false);
     assert.equal(again.moved, 0);
     assert.equal(readFileSync(file, "utf8"), before);
+  } finally {
+    rmSync(home, { recursive: true, force: true });
+  }
+});
+
+test("moveSessionToWorkspace moves one Session and leaves the other Sessions alone", () => {
+  const home = makeHome();
+  try {
+    const source = targetNamed(home, "old workspace");
+    const target = targetNamed(home, "new workspace");
+    const moved = "session-33333333-3333-4333-8333-333333333333";
+    const kept = "session-44444444-4444-4444-8444-444444444444";
+    const sourceKey = referenceProjectKey(source);
+    const targetKey = referenceProjectKey(target);
+    writeSession(home, sourceKey, moved, source);
+    writeSession(home, sourceKey, kept, source);
+    writeProjectionCache(home, moved, source);
+    writeProjectionCache(home, kept, source);
+    const file = writeRegistry(
+      home,
+      workspaceDocument({
+        records: {
+          "workspace-old": { path: source, title: "Old", sessionIds: [moved, kept], createdAt: "a", updatedAt: "a" },
+          "workspace-new": { path: target, title: "New", sessionIds: [], createdAt: "a", updatedAt: "a" },
+        },
+      }),
+    );
+
+    const result = moveSessionToWorkspace(home, moved, target);
+    assert.equal(result.ok, true);
+    assert.equal(result.moved, true);
+    assert.equal(result.from, source);
+    assert.equal(result.to, target);
+
+    const document = readJson(file);
+    assert.deepEqual(document.tables.workspaces["workspace-old"].sessionIds, [kept]);
+    assert.deepEqual(document.tables.workspaces["workspace-new"].sessionIds, [moved]);
+    assert.equal(headerCwd(join(sessionDir(home, targetKey, moved), "session.v4.jsonl.zstd")), target);
+    assert.equal(statSync(sessionDir(home, sourceKey, moved), { throwIfNoEntry: false }), undefined);
+    assert.equal(statSync(sessionDir(home, sourceKey, kept), { throwIfNoEntry: false }).isDirectory(), true);
+    const cache = readJson(join(home, "storages", "session_projcache", "sessions", `${moved}.json`));
+    assert.equal(cache.record.identity.cwd, target);
+    assert.equal(cache.record.rows.workingDirectory.val, target);
+    assert.equal(statSync(join(result.backup, "workspace.json"), { throwIfNoEntry: false }).isFile(), true);
+
+    /* Repeating the same move must be a no-op. */
+    const again = moveSessionToWorkspace(home, moved, target);
+    assert.equal(again.ok, true);
+    assert.equal(again.moved, false);
+    assert.equal(readFileSync(file, "utf8"), JSON.stringify(document, null, 2) + "\n");
+  } finally {
+    rmSync(home, { recursive: true, force: true });
+  }
+});
+
+test("applyPendingSessionMoves consumes the queued session and target path", () => {
+  const home = makeHome();
+  try {
+    const source = targetNamed(home, "queue source");
+    const target = targetNamed(home, "queue target");
+    const sessionId = "session-55555555-5555-4555-8555-555555555555";
+    const sourceKey = referenceProjectKey(source);
+    writeSession(home, sourceKey, sessionId, source);
+    writeProjectionCache(home, sessionId, source);
+    writeRegistry(
+      home,
+      workspaceDocument({
+        records: {
+          "workspace-old": { path: source, title: "Old", sessionIds: [sessionId], createdAt: "a", updatedAt: "a" },
+          "workspace-new": { path: target, title: "New", sessionIds: [], createdAt: "a", updatedAt: "a" },
+        },
+      }),
+    );
+
+    const config = { moveRequests: { get: () => [{ sessionId, targetPath: target }] } };
+    const results = applyPendingSessionMoves(config, home);
+    assert.equal(results.length, 1);
+    assert.equal(results[0].ok, true);
+    assert.equal(results[0].moved, true);
+    assert.deepEqual(results[0].request, { sessionId, targetPath: target });
+    assert.equal(statSync(sessionDir(home, referenceProjectKey(target), sessionId), { throwIfNoEntry: false }).isDirectory(), true);
   } finally {
     rmSync(home, { recursive: true, force: true });
   }

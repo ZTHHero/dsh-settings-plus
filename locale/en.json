@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Settings Enhanced",
-    "description": "Adds a Settings Enhanced section with a send shortcut, a deferred default-workspace switch, permanent session deletion, window position/size memory on Windows, and a switch that hides the DeepSeek provider card in Models."
+    "description": "Adds a Settings Enhanced section with a send shortcut, a deferred default-workspace switch, moving a session between workspaces, permanent session deletion, window position/size memory on Windows, and a switch that hides the DeepSeek provider card in Models."
   }
 }

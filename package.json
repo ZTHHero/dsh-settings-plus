@@ -1,7 +1,7 @@
 {
   "name": "dsh-settings-plus",
-  "version": "1.0.1",
-  "description": "Adds a Settings Enhanced section with a send shortcut, default workspace switching, permanent session deletion, Windows window position/size memory, and a DeepSeek model-card switch.",
+  "version": "1.1.0",
+  "description": "Adds a Settings Enhanced section with a send shortcut, default workspace switching, moving a session between workspaces, permanent session deletion, Windows window position/size memory, and a DeepSeek model-card switch.",
   "type": "module",
   "main": "lib/index.js",
   "exports": {

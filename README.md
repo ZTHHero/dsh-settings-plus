@@ -30,7 +30,16 @@
 
 DSH 没有“修改工作区路径”的接口，因此这个功能需要在退出时改写工作区注册表、迁移会话日志与投影缓存。
 
-### 3. 永久删除会话
+### 3. 移动会话到工作区
+
+会话行的「…」菜单里新增 **移动到工作区**，子菜单会列出当前会话所在工作区之外的其它工作区：
+
+- 选择目标工作区后，只移动选中的这个会话，其它会话不动；
+- 退出 DSH 时执行迁移，重启后会话出现在目标工作区；
+- 每个会话可以单独指定目标，不会简单地全部移动到默认工作区；
+- Host 会先备份，然后迁移会话日志、header 中的 `cwd`、projection cache 和 workspace 记录。
+
+### 4. 永久删除会话
 
 会话行的「…」菜单里新增「删除会话」：
 
@@ -38,7 +47,7 @@ DSH 没有“修改工作区路径”的接口，因此这个功能需要在退�
 - 选中的会话也能删：删完自动跳到它后面那个会话；如果它已经是最后一个，就在同一工作区新建一个会话；
 - 归档和删除在同一组菜单页脚中，紧跟在原生「归档」后面。
 
-### 4. 窗口位置和大小（Windows Desktop）
+### 5. 窗口位置和大小（Windows Desktop）
 
 在 Windows 桌面端记住主窗口的位置、大小和最大化状态，默认开启：
 
@@ -50,7 +59,7 @@ DSH 没有“修改工作区路径”的接口，因此这个功能需要在退�
 
 普通 `dsh web` 浏览器、macOS 和 Linux 会自动跳过这个功能。
 
-### 5. 隐藏模型设置中的 DeepSeek 选项
+### 6. 隐藏模型设置中的 DeepSeek 选项
 
 在 **设置 → 模型** 中隐藏显示名为 `DeepSeek` 的提供方卡片，保留 `DeepSeek账号`：
 
@@ -59,7 +68,7 @@ DSH 没有“修改工作区路径”的接口，因此这个功能需要在退�
 - 隐藏通过预先不可见 + 同步扫描实现，切换模型页时不会先闪出 DeepSeek 再消失；
 - 只影响 UI 可见性，不会删除提供方，也不影响模型调用。
 
-### 6. 设置分区与版本
+### 7. 设置分区与版本
 
 所有插件设置集中在 **设置 → 设置增强**，页面顶部标明「以下设置由 dsh-settings-plus 插件提供」，并显示当前插件版本。
 
@@ -69,14 +78,15 @@ DSH 没有“修改工作区路径”的接口，因此这个功能需要在退�
 - **Host 半侧**（`lib/index.js`、`switch.js`、`profile-state.js`、`window-state.js`）：
   - 声明设置 schema；
   - 处理会话删除请求；
-  - 在退出时执行默认工作区切换和会话迁移；
+  - 在退出时处理移动会话请求和默认工作区切换；
   - 管理窗口记忆和跨进程状态。
 - **Client 半侧**（`lib/client.js`）：
   - 注册 `settings.section` 设置分区；
-  - 注册会话右键菜单项；
+  - 注册会话右键菜单的子菜单（移动、删除）；
   - 通过 `configForms` 读写插件设置；
   - 在模型设置页做 DeepSeek 卡片的可见性处理。
 - **唯一状态文件**：`<profile>/.dsh-settings-plus/state.json`。里面包含默认工作区切换记账、`rememberWindow`、`hideDeepSeekModel` 和上次窗口 `window`。Host 与 PowerShell watcher 通过 `state.json.lock` 目录串行化写入。
+- **移动会话**：Client 通过子菜单把 `{sessionId, targetPath}` 加入 config 的 `moveRequests`；Host 退出钩子调用 `moveSessionToWorkspace` 迁移存储并更新 workspace 记录，成功的请求从队列清除，失败的请求保留到下次退出重试。
 - **窗口记忆**：profile 插件没有 Electron BrowserWindow API，因此通过包内 PowerShell 脚本调用 Win32 窗口 API。Host 启动时同步恢复，之后由 watcher 持续保存；Windows 专用。
 - **DeepSeek 隐藏**：原生模型设置把 provider 渲染成带 `rowName` 的 `li`；账号卡片额外带 `accountStatus`。插件先用样式把 provider 卡片设为不可见，MutationObserver 同步扫描后只显示非目标卡片，从而保留 `DeepSeek账号` 并消除闪烁。
 - **无网络请求**：插件不向外部发送数据；状态只保存在本地 profile。

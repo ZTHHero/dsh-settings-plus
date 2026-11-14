@@ -301,6 +301,34 @@ test("delete sits in the footer right after archive without its own separator", 
   assert.equal(harness.hasComponent("dsh-settings-plus-delete-session"), false);
 });
 
+test("move submenu lists other workspaces and queues the chosen target", () => {
+  const harness = loadClient();
+  const sessionId = "session-11111111-1111-4111-8111-111111111111";
+  harness.workspaceStore.snapshot = {
+    items: [
+      { workspaceId: "w-old", path: "E:\\old", title: "default-workspace", sessionIds: [sessionId] },
+      { workspaceId: "w-new", path: "E:\\new", title: "default-workspace", sessionIds: [] }
+    ],
+    archivedSessionIds: [],
+    pinnedSessionIds: []
+  };
+  const registration = harness.contextMenuRegistrations[0];
+  const actions = registration.resolve({ sessionId, displayTitle: "Chat" });
+  assert.equal(actions.length, 2);
+  const move = actions.find((action) => action.id === "move");
+  assert.ok(move, "move submenu registered");
+  assert.equal(move.label, "移动到工作区");
+  assert.equal(move.icon.key, "dsh-settings-plus.move");
+  assert.equal(move.afterContent, true);
+  assert.equal(move.children.length, 1);
+  assert.equal(move.children[0].label, "默认工作区");
+  move.children[0].run();
+  assert.deepEqual(harness.setCalls.at(-1), [
+    "moveRequests",
+    [{ sessionId, targetPath: "E:\\new" }]
+  ]);
+});
+
 test("the legacy slot remains the fallback when the Host has no context menu registry", () => {
   const harness = loadClient({ withContextMenus: false });
   assert.equal(harness.contextMenuRegistrations.length, 0);
