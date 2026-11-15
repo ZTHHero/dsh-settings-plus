@@ -98,7 +98,7 @@ DSH 没有“修改工作区路径”的接口，因此这个功能需要在退�
 在 DSH 的 **Add plugin** 向导中填写：
 
 ```text
-https://github.com/ZTH-zero/dsh-settings-plus
+https://github.com/ZTHHero/dsh-settings-plus
 ```
 
 点击 Install，安装完成后重启 DSH 或刷新页面：设置左侧会出现 **设置增强**。插件按 profile 安装，切换 profile 后需要在该 profile 里重新安装。

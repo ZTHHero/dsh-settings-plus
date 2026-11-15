@@ -56,11 +56,11 @@
   ],
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/ZTH-zero/dsh-settings-plus.git"
+    "url": "git+https://github.com/ZTHHero/dsh-settings-plus.git"
   },
-  "homepage": "https://github.com/ZTH-zero/dsh-settings-plus#readme",
+  "homepage": "https://github.com/ZTHHero/dsh-settings-plus#readme",
   "bugs": {
-    "url": "https://github.com/ZTH-zero/dsh-settings-plus/issues"
+    "url": "https://github.com/ZTHHero/dsh-settings-plus/issues"
   },
   "license": "MIT"
 }
