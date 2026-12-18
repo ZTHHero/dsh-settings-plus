@@ -54,6 +54,132 @@ function fakePrimitives() {
   return { menuCalls, Menu: FakeMenu, IconChevronDownOutlineRegular };
 }
 
+function createFakeElement(tag) {
+  const attributes = new Map();
+  const listeners = new Map();
+  const element = {
+    tagName: String(tag).toUpperCase(),
+    style: {},
+    textContent: "",
+    children: [],
+    parentElement: null,
+    setAttribute(name, value) {
+      attributes.set(String(name), String(value));
+    },
+    getAttribute(name) {
+      return attributes.has(String(name)) ? attributes.get(String(name)) : null;
+    },
+    hasAttribute(name) {
+      return attributes.has(String(name));
+    },
+    removeAttribute(name) {
+      attributes.delete(String(name));
+    },
+    addEventListener(type, listener) {
+      if (!listeners.has(type)) listeners.set(type, []);
+      listeners.get(type).push(listener);
+    },
+    removeEventListener(type, listener) {
+      const entries = listeners.get(type);
+      if (entries === undefined) return;
+      const at = entries.indexOf(listener);
+      if (at !== -1) entries.splice(at, 1);
+    },
+    dispatch(type, event) {
+      for (const listener of (listeners.get(type) || []).slice()) listener(event);
+    },
+    appendChild(child) {
+      child.parentElement = this;
+      this.children.push(child);
+      return child;
+    },
+    removeChild(child) {
+      const at = this.children.indexOf(child);
+      if (at !== -1) this.children.splice(at, 1);
+      child.parentElement = null;
+      return child;
+    },
+    remove() {
+      if (this.parentElement !== null) this.parentElement.removeChild(this);
+    },
+    focus() {
+      this.focused = true;
+    },
+  };
+  return element;
+}
+
+/** The small slice of a browser DOM the settings-dialog resize code touches. */
+function createFakeDom(options = {}) {
+  const resolveOverlayTop = () => {
+    if (typeof dom.overlayTop === "number") return dom.overlayTop;
+    const numbers = String(dom.overlayTop).match(/\d+(?:\.\d+)?/g) || [];
+    const total = numbers.reduce((sum, number) => sum + Number(number), 0);
+    return total > 0 ? total : 24;
+  };
+  const dom = {
+    windowWidth: options.windowWidth ?? 1440,
+    windowHeight: options.windowHeight ?? 1000,
+    overlayTop: options.overlayTop ?? 24,
+    panel: null,
+    observers: new Set(),
+    body: createFakeElement("body"),
+    head: createFakeElement("head"),
+    documentElement: createFakeElement("html"),
+    createElement(tag) {
+      const element = createFakeElement(tag);
+      if (tag === "div") {
+        element.getBoundingClientRect = () => {
+          const viewportHeight = dom.hostWindow === undefined ? dom.windowHeight : dom.hostWindow.innerHeight;
+          const isViewportProbe = String(element.style.cssText || "").includes("100vh");
+          const width = parseFloat(element.style.width) || 0;
+          const height = isViewportProbe
+            ? Math.max(1, viewportHeight - 2 * Math.max(24, resolveOverlayTop()))
+            : parseFloat(element.style.height) || 0;
+          return { left: 0, top: 0, width, height, right: width, bottom: height };
+        };
+      }
+      return element;
+    },
+    querySelector(selector) {
+      return selector === '[data-shortcut-modal="settings"]' ? dom.panel : null;
+    },
+    querySelectorAll() {
+      return [];
+    },
+    addEventListener() {},
+    removeEventListener() {},
+  };
+  dom.documentElement.setAttribute("data-platform", options.platform ?? "win32");
+  if (options.windowsTitlebar === true) dom.documentElement.setAttribute("data-windows-titlebar", "");
+  dom.notifyMutations = () => {
+    for (const observer of [...dom.observers]) observer.callback([]);
+  };
+  dom.openPanel = (panelOptions = {}) => {
+    const panel = createFakeElement("div");
+    panel.setAttribute("data-shortcut-modal", "settings");
+    const width = panelOptions.width ?? options.panelWidth ?? 824;
+    const height = panelOptions.height ?? options.panelHeight ?? 800;
+    panel.getBoundingClientRect = () => ({
+      left: 0,
+      top: 0,
+      width: parseFloat(panel.style.width) || width,
+      height: parseFloat(panel.style.height) || height,
+    });
+    dom.panel = panel;
+    dom.notifyMutations();
+    return panel;
+  };
+  dom.closePanel = () => {
+    dom.panel = null;
+    dom.notifyMutations();
+  };
+  dom.resizeHandle = () => dom.panel === null
+    ? null
+    : dom.panel.children.find((child) => child.getAttribute("data-dsh-settings-plus-resize-handle") === "") ?? null;
+  return dom;
+}
+
 function loadClient(options = {}) {
   const react = fakeReact();
   const primitivesModule = options.primitives;
@@ -162,6 +288,8 @@ function loadClient(options = {}) {
     };
   }
   const exported = {};
+  const document = options.dom ?? createFakeDom();
+  const windowListeners = new Map();
   const window = {
     __ModuleLoader__: {
       load(entry) {
@@ -173,17 +301,45 @@ function loadClient(options = {}) {
       },
     },
     alert() {},
+    confirm: () => true,
     localStorage: { getItem: () => null },
+    innerWidth: document.windowWidth,
+    innerHeight: document.windowHeight,
+    addEventListener(type, listener) {
+      if (!windowListeners.has(type)) windowListeners.set(type, []);
+      windowListeners.get(type).push(listener);
+    },
+    removeEventListener(type, listener) {
+      const entries = windowListeners.get(type);
+      if (entries === undefined) return;
+      const at = entries.indexOf(listener);
+      if (at !== -1) entries.splice(at, 1);
+    },
+    dispatch(type, event) {
+      for (const listener of (windowListeners.get(type) || []).slice()) listener(event);
+    },
+    getComputedStyle() {
+      return {
+        getPropertyValue(name) {
+          return name === "--dsh-frame-overlay-top" ? String(document.overlayTop) : "";
+        },
+      };
+    },
   };
+  document.hostWindow = window;
   const navigator = { platform: "Win32", language: "zh-CN" };
-  const document = {
-    querySelector: () => null,
-    addEventListener() {},
-    removeEventListener() {},
-    createElement: () => ({ setAttribute() {}, style: {}, appendChild() {}, textContent: "" }),
-    body: { appendChild() {}, removeChild() {} },
-  };
-  new Function("window", "navigator", "document", source)(window, navigator, document);
+  class FakeMutationObserver {
+    constructor(callback) {
+      this.callback = callback;
+    }
+    observe() {
+      document.observers.add(this);
+    }
+    disconnect() {
+      document.observers.delete(this);
+    }
+  }
+  new Function("window", "navigator", "document", "MutationObserver", source)(window, navigator, document, FakeMutationObserver);
   /* Never install the exit hook while a test process is alive. */
   const originalOn = process.on;
   process.on = () => process;
@@ -204,6 +360,8 @@ function loadClient(options = {}) {
     ui,
     workspaceStore,
     sessionStore,
+    dom: document,
+    window,
     setCalls,
     contextMenuRegistrations,
     hasComponent(id) {
@@ -257,6 +415,36 @@ function findButton(node, label) {
   }
   if (node.type === "button" && flatten(node.props?.children).includes(label)) return node;
   return findButton(node.props?.children, label);
+}
+
+function findSwitch(node, label) {
+  if (node === null || node === undefined || typeof node !== "object") return undefined;
+  if (Array.isArray(node)) {
+    for (const child of node) {
+      const found = findSwitch(child, label);
+      if (found !== undefined) return found;
+    }
+    return undefined;
+  }
+  if (node.type === "button" && node.props?.role === "switch" && node.props?.["aria-label"] === label) return node;
+  return findSwitch(node.props?.children, label);
+}
+
+function pointerEvent(overrides = {}) {
+  return {
+    pointerId: 7,
+    button: 0,
+    isPrimary: true,
+    clientX: 0,
+    clientY: 0,
+    preventDefault() {
+      this.defaultPrevented = true;
+    },
+    stopPropagation() {
+      this.propagationStopped = true;
+    },
+    ...overrides,
+  };
 }
 
 test("the shortcut setting uses the Host Menu dropdown", () => {
@@ -425,4 +613,203 @@ test("Open registers a Workspace that disappeared after an interrupted migration
   await new Promise((resolve) => setTimeout(resolve, 0));
   assert.deepEqual(harness.ui.created, [{ path: "E:\\old" }]);
   assert.deepEqual(harness.ui.opened, ["w-created"]);
+});
+
+test("the settings section offers a switch for remembering the settings page size", () => {
+  const harness = loadClient();
+  const tree = harness.render();
+  assert.match(flatten(tree).join("\n"), /记录设置页大小/);
+  assert.match(flatten(tree).join("\n"), /拖动设置页右下角可调整大小/);
+  let toggle = findSwitch(tree, "记录设置页大小");
+  assert.notEqual(toggle, undefined);
+  assert.equal(toggle.props["aria-checked"], "true");
+  toggle.props.onClick();
+  assert.deepEqual(harness.setCalls, [["rememberSettingsSize", false]]);
+  toggle = findSwitch(harness.render(), "记录设置页大小");
+  assert.equal(toggle.props["aria-checked"], "false");
+  toggle.props.onClick();
+  assert.deepEqual(harness.setCalls.at(-1), ["rememberSettingsSize", true]);
+});
+
+test("the settings page restores its remembered size and clamps it to the viewport", () => {
+  const dom = createFakeDom({ windowWidth: 1400, windowHeight: 900, overlayTop: 50 });
+  const harness = loadClient({ dom });
+  harness.setScope({ rememberSettingsSize: true, settingsSize: { width: 1100, height: 700 } });
+  const panel = dom.openPanel();
+  assert.equal(panel.style.width, "1100px");
+  assert.equal(panel.style.height, "700px");
+
+  harness.setScope({ rememberSettingsSize: true, settingsSize: { width: 2000, height: 2000 } });
+  assert.equal(panel.style.width, "1352px");
+  assert.equal(panel.style.height, "800px");
+
+  harness.setScope({ rememberSettingsSize: true, settingsSize: { width: 100, height: 100 } });
+  assert.equal(panel.style.width, "640px");
+  assert.equal(panel.style.height, "480px");
+
+  harness.setScope({ rememberSettingsSize: true, settingsSize: { width: "bad", height: 400 } });
+  assert.equal(panel.style.width, "");
+  assert.equal(panel.style.height, "");
+});
+
+test("a calc-based desktop overlay inset is resolved through layout before clamping", () => {
+  const dom = createFakeDom({ windowWidth: 1400, windowHeight: 900, overlayTop: "calc(32px + 20px)" });
+  const harness = loadClient({ dom });
+  harness.setScope({ rememberSettingsSize: true, settingsSize: { width: 1200, height: 700 } });
+  const panel = dom.openPanel();
+  assert.equal(panel.style.width, "1200px");
+  assert.equal(panel.style.height, "700px");
+
+  harness.setScope({ rememberSettingsSize: true, settingsSize: { width: 1200, height: 1200 } });
+  assert.equal(panel.style.height, "796px");
+  const probe = dom.body.children.find((child) => child.getAttribute("data-dsh-settings-plus-size-probe") === "");
+  assert.notEqual(probe, undefined);
+  assert.match(probe.style.cssText, /var\(--dsh-frame-overlay-top, 24px\)/);
+});
+
+test("dragging the bottom-right grip resizes symmetrically and saves on release", () => {
+  const dom = createFakeDom({ windowWidth: 1400, windowHeight: 900, overlayTop: 24 });
+  const harness = loadClient({ dom });
+  harness.setScope({ rememberSettingsSize: true, settingsSize: { width: 800, height: 600 } });
+  const panel = dom.openPanel({ width: 800, height: 600 });
+  const handle = dom.resizeHandle();
+  assert.notEqual(handle, null);
+  assert.equal(handle.getAttribute("type"), "button");
+  assert.equal(handle.getAttribute("aria-label"), "调整设置页大小");
+  assert.match(handle.getAttribute("title"), /方向键/);
+
+  handle.dispatch("pointerdown", pointerEvent({ clientX: 700, clientY: 600 }));
+  assert.equal(dom.documentElement.hasAttribute("data-dsh-settings-plus-resizing"), true);
+  assert.equal(panel.style.width, "800px");
+  assert.equal(panel.style.height, "600px");
+
+  handle.dispatch("pointermove", pointerEvent({ clientX: 750, clientY: 630 }));
+  assert.equal(panel.style.width, "900px");
+  assert.equal(panel.style.height, "660px");
+  assert.deepEqual(harness.setCalls, []);
+
+  handle.dispatch("pointerup", pointerEvent({ clientX: 750, clientY: 630 }));
+  assert.equal(dom.documentElement.hasAttribute("data-dsh-settings-plus-resizing"), false);
+  assert.deepEqual(harness.setCalls, [["settingsSize", { width: 900, height: 660 }]]);
+  assert.equal(panel.style.width, "900px");
+  assert.equal(panel.style.height, "660px");
+
+  handle.dispatch("pointerdown", pointerEvent({ clientX: 0, clientY: 0 }));
+  handle.dispatch("pointermove", pointerEvent({ clientX: 9999, clientY: 9999 }));
+  assert.equal(panel.style.width, "1352px");
+  assert.equal(panel.style.height, "852px");
+  handle.dispatch("pointerup", pointerEvent({ clientX: 9999, clientY: 9999 }));
+  assert.deepEqual(harness.setCalls.at(-1), ["settingsSize", { width: 1352, height: 852 }]);
+
+  dom.closePanel();
+  const reopened = dom.openPanel();
+  assert.notEqual(dom.resizeHandle(), null);
+  assert.equal(reopened.style.width, "1352px");
+  assert.equal(reopened.style.height, "852px");
+});
+
+test("arrow keys on the resize grip adjust the settings page size", () => {
+  const dom = createFakeDom({ windowWidth: 1400, windowHeight: 900, overlayTop: 24 });
+  const harness = loadClient({ dom });
+  harness.setScope({ rememberSettingsSize: true, settingsSize: { width: 800, height: 600 } });
+  const panel = dom.openPanel({ width: 800, height: 600 });
+  const handle = dom.resizeHandle();
+  handle.dispatch("keydown", { key: "ArrowRight", shiftKey: false, preventDefault() {}, stopPropagation() {} });
+  assert.equal(panel.style.width, "816px");
+  assert.deepEqual(harness.setCalls.at(-1), ["settingsSize", { width: 816, height: 600 }]);
+  handle.dispatch("keydown", { key: "ArrowUp", shiftKey: true, preventDefault() {}, stopPropagation() {} });
+  assert.equal(panel.style.height, "536px");
+  assert.deepEqual(harness.setCalls.at(-1), ["settingsSize", { width: 816, height: 536 }]);
+});
+
+test("resizing still works with memory off, without saving or restoring the size", () => {
+  const dom = createFakeDom({ windowWidth: 1400, windowHeight: 900, overlayTop: 24 });
+  const harness = loadClient({ dom });
+  harness.setScope({ rememberSettingsSize: false, settingsSize: { width: 1000, height: 700 } });
+  const panel = dom.openPanel({ width: 824, height: 700 });
+  assert.equal(panel.style.width, "");
+  assert.equal(panel.style.height, "");
+  const handle = dom.resizeHandle();
+  assert.notEqual(handle, null);
+  handle.dispatch("pointerdown", pointerEvent({ clientX: 500, clientY: 500 }));
+  handle.dispatch("pointermove", pointerEvent({ clientX: 600, clientY: 540 }));
+  assert.equal(panel.style.width, "1024px");
+  assert.equal(panel.style.height, "780px");
+  handle.dispatch("pointerup", pointerEvent({ clientX: 600, clientY: 540 }));
+  assert.deepEqual(harness.setCalls.filter(([field]) => field === "settingsSize"), []);
+
+  dom.closePanel();
+  const reopened = dom.openPanel({ width: 824, height: 700 });
+  assert.notEqual(dom.resizeHandle(), null);
+  assert.equal(reopened.style.width, "");
+  assert.equal(reopened.style.height, "");
+});
+
+test("turning memory back on remembers the visible size instead of an old saved size", () => {
+  const dom = createFakeDom({ windowWidth: 1400, windowHeight: 900, overlayTop: 24 });
+  const harness = loadClient({ dom });
+  harness.setScope({ rememberSettingsSize: false, settingsSize: { width: 1000, height: 700 } });
+  const panel = dom.openPanel({ width: 824, height: 700 });
+  const handle = dom.resizeHandle();
+  handle.dispatch("pointerdown", pointerEvent({ clientX: 500, clientY: 500 }));
+  handle.dispatch("pointermove", pointerEvent({ clientX: 600, clientY: 550 }));
+  handle.dispatch("pointerup", pointerEvent({ clientX: 600, clientY: 550 }));
+  assert.equal(panel.style.width, "1024px");
+  assert.equal(panel.style.height, "800px");
+
+  harness.setScope({ rememberSettingsSize: true, settingsSize: { width: 1000, height: 700 } });
+  assert.equal(panel.style.width, "1024px");
+  assert.equal(panel.style.height, "800px");
+  assert.deepEqual(harness.setCalls, [["settingsSize", { width: 1024, height: 800 }]]);
+
+  harness.setScope({ rememberSettingsSize: false, settingsSize: { width: 1024, height: 800 } });
+  assert.equal(panel.style.width, "1024px");
+  assert.equal(panel.style.height, "800px");
+  dom.closePanel();
+  const reopened = dom.openPanel({ width: 824, height: 700 });
+  assert.equal(reopened.style.width, "");
+  assert.equal(reopened.style.height, "");
+});
+
+test("viewport changes clamp the open settings page and restore the saved size when space returns", () => {
+  const dom = createFakeDom({ windowWidth: 1400, windowHeight: 900, overlayTop: 24 });
+  const harness = loadClient({ dom });
+  harness.setScope({ rememberSettingsSize: true, settingsSize: { width: 1200, height: 800 } });
+  const panel = dom.openPanel();
+  assert.equal(panel.style.width, "1200px");
+  assert.equal(panel.style.height, "800px");
+
+  harness.window.innerWidth = 1000;
+  harness.window.innerHeight = 700;
+  harness.window.dispatch("resize", {});
+  assert.equal(panel.style.width, "952px");
+  assert.equal(panel.style.height, "652px");
+  assert.deepEqual(harness.setCalls, []);
+
+  harness.window.innerWidth = 1400;
+  harness.window.innerHeight = 900;
+  harness.window.dispatch("resize", {});
+  assert.equal(panel.style.width, "1200px");
+  assert.equal(panel.style.height, "800px");
+});
+
+test("the narrow browser full-viewport layout hides the grip and widening brings it back", () => {
+  const dom = createFakeDom({ windowWidth: 1400, windowHeight: 900, overlayTop: 24 });
+  const harness = loadClient({ dom });
+  harness.setScope({ rememberSettingsSize: true, settingsSize: { width: 1000, height: 700 } });
+  const panel = dom.openPanel();
+  assert.notEqual(dom.resizeHandle(), null);
+  assert.equal(panel.style.width, "1000px");
+
+  harness.window.innerWidth = 700;
+  harness.window.dispatch("resize", {});
+  assert.equal(dom.resizeHandle(), null);
+  assert.equal(panel.style.width, "");
+  assert.equal(panel.style.height, "");
+
+  harness.window.innerWidth = 1200;
+  harness.window.dispatch("resize", {});
+  assert.notEqual(dom.resizeHandle(), null);
+  assert.equal(panel.style.width, "1000px");
+  assert.equal(panel.style.height, "700px");
 });

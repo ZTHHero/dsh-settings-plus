@@ -1,10 +1,10 @@
 # 设置增强（dsh-settings-plus）
 
-给 DeepSeek Harness 补上一些原生设置里没有的能力：发送快捷键、默认工作区切换、永久删除会话、窗口位置/大小记忆，以及隐藏模型设置里的 DeepSeek 提供方卡片。
+给 DeepSeek Harness 补上一些原生设置里没有的能力：发送快捷键、默认工作区切换、永久删除会话、窗口位置/大小记忆、设置页拖动缩放与大小记忆，以及隐藏模型设置里的 DeepSeek 提供方卡片。
 
 插件以 **profile bundle** 安装。安装后，设置左侧会新增一个独立的 **设置增强** 分区，页面标题旁显示当前版本。
 
-> Settings Enhanced for DeepSeek Harness — send shortcut, deferred default-workspace switch, permanent session deletion, window position/size memory on Windows, and a DeepSeek provider-card switch.
+> Settings Enhanced for DeepSeek Harness — send shortcut, deferred default-workspace switch, permanent session deletion, window position/size memory on Windows, a resizable settings dialog with size memory, and a DeepSeek provider-card switch.
 
 版本变更见 [CHANGELOG.md](CHANGELOG.md)。
 
@@ -59,7 +59,19 @@ DSH 没有“修改工作区路径”的接口，因此这个功能需要在退�
 
 普通 `dsh web` 浏览器、macOS 和 Linux 会自动跳过这个功能。
 
-### 6. 隐藏模型设置中的 DeepSeek 选项
+### 6. 设置页大小与记忆
+
+设置弹窗的右下角提供拖动柄，按住鼠标拖动即可放大或缩小设置页：
+
+- 面板始终居中，拖动时右下角跟随鼠标；大小限制在当前窗口范围内，最小为 640 × 480；
+- 也可以在焦点位于拖动柄时用方向键微调，按住 `Shift` 使用更大的步长；
+- 在 **设置 → 设置增强** 中新增「记录设置页大小」开关，默认开启：
+  - 开启：拖动结束后保存大小，下次打开设置或刷新页面时恢复；
+  - 关闭：当前设置页仍可拖动缩放，但不再保存，重新打开会恢复默认的 824 × 800；重新开启时记录当前页面大小并继续记忆；
+  - 窗口尺寸变小时会临时收拢到可视范围，窗口恢复后回到保存的大小；
+- 窄屏网页布局（宽度小于 768px，设置页本身占满视口）下不显示拖动柄。
+
+### 7. 隐藏模型设置中的 DeepSeek 选项
 
 在 **设置 → 模型** 中隐藏显示名为 `DeepSeek` 的提供方卡片，保留 `DeepSeek账号`：
 
@@ -68,7 +80,7 @@ DSH 没有“修改工作区路径”的接口，因此这个功能需要在退�
 - 隐藏通过预先不可见 + 同步扫描实现，切换模型页时不会先闪出 DeepSeek 再消失；
 - 只影响 UI 可见性，不会删除提供方，也不影响模型调用。
 
-### 7. 设置分区与版本
+### 8. 设置分区与版本
 
 所有插件设置集中在 **设置 → 设置增强**，页面顶部标明「以下设置由 dsh-settings-plus 插件提供」，并显示当前插件版本。
 
@@ -84,7 +96,9 @@ DSH 没有“修改工作区路径”的接口，因此这个功能需要在退�
   - 注册 `settings.section` 设置分区；
   - 注册会话右键菜单的子菜单（移动、删除）；
   - 通过 `configForms` 读写插件设置；
+  - 在原生设置弹窗挂载时附加右下角拖动柄，处理指针拖动 / 方向键缩放并记忆大小；
   - 在模型设置页做 DeepSeek 卡片的可见性处理。
+- **设置页大小**：保存在插件配置的 `settingsSize`（`{ width, height }`，CSS 像素）和 `rememberSettingsSize` 开关中；不占用 `state.json`。已保存的大小在视口变化时会重新限制到可视范围，不会覆盖原始记录。
 - **唯一状态文件**：`<profile>/.dsh-settings-plus/state.json`。里面包含默认工作区切换记账、`rememberWindow`、`hideDeepSeekModel` 和上次窗口 `window`。Host 与 PowerShell watcher 通过 `state.json.lock` 目录串行化写入。
 - **移动会话**：Client 通过子菜单把 `{sessionId, targetPath}` 加入 config 的 `moveRequests`；Host 退出钩子调用 `moveSessionToWorkspace` 迁移存储并更新 workspace 记录，成功的请求从队列清除，失败的请求保留到下次退出重试。
 - **窗口记忆**：profile 插件没有 Electron BrowserWindow API，因此通过包内 PowerShell 脚本调用 Win32 窗口 API。Host 启动时同步恢复（代价是一次 PowerShell 冷启动，约 1.5 秒），之后由 watcher 持续保存；Windows 专用。退出时**不再**同步调用 PowerShell：桌面 shell 会一直等到 Host 退出才 `app.quit()`，而单实例锁要到 Electron 主进程退出才释放，退出钩子里的 `spawnSync` 会让这段时间变成 1.5 秒以上，期间双击图标启动的新实例会静默退出。placement 由 watcher 负责落盘，`window.log` 里能看到 `saved` / `final save`、`exit hook ...ms` 记录。
@@ -105,12 +119,14 @@ https://github.com/ZTHHero/dsh-settings-plus
 
 ## 使用
 
-- **设置 → 设置增强**：发送快捷键、默认工作区、窗口记忆开关、DeepSeek 隐藏开关。
+- **设置 → 设置增强**：发送快捷键、默认工作区、窗口记忆开关、设置页大小记忆开关、DeepSeek 隐藏开关。
 - **默认值**：
   - 发送快捷键：`Enter` 发送；
   - 记住窗口位置和大小：开启；
+  - 记录设置页大小：开启；
   - 隐藏设置中的 DeepSeek 选项：关闭。
 - **窗口记忆开关**：关闭后立即停止记录/恢复；重新打开时先记录当前窗口，再继续跟踪。
+- **设置页大小记忆开关**：关闭后仍可在当前设置页拖动缩放，但不再保存；重新打开设置会回到默认大小，重新开启时记录当前大小。
 - **DeepSeek 隐藏开关**：默认关闭；打开后 `DeepSeek` 卡片隐藏，`DeepSeek账号` 始终保留。
 - **默认工作区**：选择目录后需退出应用再启动，切换和会话迁移才会执行。
 - **状态文件**：`<profile>/.dsh-settings-plus/state.json`；删除它可以清除窗口记忆和默认工作区记账。
