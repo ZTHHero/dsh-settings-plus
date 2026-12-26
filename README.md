@@ -1,10 +1,10 @@
 # 设置增强（dsh-settings-plus）
 
-给 DeepSeek Harness 补上一些原生设置里没有的能力：发送快捷键、默认工作区切换、永久删除会话、窗口位置/大小记忆、设置页拖动缩放与大小记忆，以及隐藏模型设置里的 DeepSeek 提供方卡片。
+给 DeepSeek Harness 补上一些原生设置里没有的能力：发送快捷键、默认工作区切换、永久删除会话、窗口位置/大小记忆、设置页拖动缩放与大小记忆、隐藏模型设置里的 DeepSeek 提供方卡片，以及停止后编辑并重发刚发送的消息。
 
 插件以 **profile bundle** 安装。安装后，设置左侧会新增一个独立的 **设置增强** 分区，页面标题旁显示当前版本。
 
-> Settings Enhanced for DeepSeek Harness — send shortcut, deferred default-workspace switch, permanent session deletion, window position/size memory on Windows, a resizable settings dialog with size memory, and a DeepSeek provider-card switch.
+> Settings Enhanced for DeepSeek Harness — send shortcut, deferred default-workspace switch, permanent session deletion, window position/size memory on Windows, a resizable settings dialog with size memory, a DeepSeek provider-card switch, and edit-and-resend for a just-stopped message.
 
 版本变更见 [CHANGELOG.md](CHANGELOG.md)。
 
@@ -80,7 +80,17 @@ DSH 没有“修改工作区路径”的接口，因此这个功能需要在退�
 - 隐藏通过预先不可见 + 同步扫描实现，切换模型页时不会先闪出 DeepSeek 再消失；
 - 只影响 UI 可见性，不会删除提供方，也不影响模型调用。
 
-### 8. 设置分区与版本
+### 8. 停止后编辑并重发
+
+手动停止最新一轮回复后，这条用户消息的操作行中会出现一个铅笔图标按钮（使用与复制图标相同的原生 Tooltip，悬停提示为「编辑」）：
+
+- 点击后，**原用户消息气泡本身变成可编辑的输入框**，原文本自动填入并获得焦点；气泡下方出现「取消 / 重发」，点击「重发」或按当前发送快捷键即可提交，`Esc` 取消；
+- 重发后**仍停留在同一个会话、同一条消息上**：原消息气泡直接显示编辑后的文本，被停止的回复及其上下文会被隐藏，助手按新文本继续生成；不会新建会话，也不会追加一条新的用户消息气泡；
+- 实现上，Host 把编辑后的文本作为一条 surface replacement 消息追加到会话日志，替换掉被停止回合的模型可见输入（`surfaceOp: { op: 'replace', ... }`），再通过空 continuation 唤醒同一 Agent 生成新回合。原始日志仍然只追加、不删除历史事件；浏览器依据本地映射把原来那条用户消息显示为新文本并隐藏被替换的旧行；
+- 仅对**最新一轮**中由**用户手动停止**的回合的**主用户消息**显示；只支持纯文本消息。带图片或文件附件的消息、运行中、有排队消息或子智能体/侧栏分支中时不显示；
+- 编辑并重发后如果新回复再次被手动停止，可继续点击同一消息上的铅笔图标再次编辑。
+
+### 9. 设置分区与版本
 
 所有插件设置集中在 **设置 → 设置增强**，页面顶部标明「以下设置由 dsh-settings-plus 插件提供」，并显示当前插件版本。
 
@@ -95,6 +105,7 @@ DSH 没有“修改工作区路径”的接口，因此这个功能需要在退�
 - **Client 半侧**（`lib/client.js`）：
   - 注册 `settings.section` 设置分区；
   - 注册会话右键菜单的子菜单（移动、删除）；
+  - 在 `conversation.chat.user-actions` 注册仅显示铅笔图标的「编辑并重发」按钮：只在最新回合因用户停止后出现，在原消息位置打开内联编辑框，并通过插件的 volatile config 请求队列交给 Host 应用；
   - 通过 `configForms` 读写插件设置；
   - 在原生设置弹窗挂载时附加右下角拖动柄，处理指针拖动 / 方向键缩放并记忆大小；
   - 在模型设置页做 DeepSeek 卡片的可见性处理。
@@ -103,6 +114,7 @@ DSH 没有“修改工作区路径”的接口，因此这个功能需要在退�
 - **移动会话**：Client 通过子菜单把 `{sessionId, targetPath}` 加入 config 的 `moveRequests`；Host 退出钩子调用 `moveSessionToWorkspace` 迁移存储并更新 workspace 记录，成功的请求从队列清除，失败的请求保留到下次退出重试。
 - **窗口记忆**：profile 插件没有 Electron BrowserWindow API，因此通过包内 PowerShell 脚本调用 Win32 窗口 API。Host 启动时同步恢复（代价是一次 PowerShell 冷启动，约 1.5 秒），之后由 watcher 持续保存；Windows 专用。退出时**不再**同步调用 PowerShell：桌面 shell 会一直等到 Host 退出才 `app.quit()`，而单实例锁要到 Electron 主进程退出才释放，退出钩子里的 `spawnSync` 会让这段时间变成 1.5 秒以上，期间双击图标启动的新实例会静默退出。placement 由 watcher 负责落盘，`window.log` 里能看到 `saved` / `final save`、`exit hook ...ms` 记录。
 - **DeepSeek 隐藏**：原生模型设置把 provider 渲染成带 `rowName` 的 `li`；账号卡片额外带 `accountStatus`。插件先用样式把 provider 卡片设为不可见，MutationObserver 同步扫描后只显示非目标卡片，从而保留 `DeepSeek账号` 并消除闪烁。
+- **编辑并重发**：Client 把原用户消息气泡的 `[data-message-bubble]` 标记为编辑态，隐藏原有内容并用 React portal 把 `textarea` 直接挂进该气泡（气泡下方动作行显示「取消 / 重发」），经 `editResendRequests` / `editResendResults` 配置队列与 Host 通信。Host 用 `session.append('user/message', …, { surfaceOp: { op: 'replace', startSeq, endSeq }, sourceEventSeqs })` 替换停止回合的模型可见输入，随后 `agent.followup()` 发送空 continuation 消息唤醒同一会话。编辑后的展示映射保存在浏览器 `localStorage` 的 `dsh-settings-plus.edit-resends.v1`，用于刷新后继续把原气泡显示为新文本并隐藏旧行；原始日志保留审计记录，不删除旧回合事件。再次停止后可基于记录的 `replacementSeq` 继续编辑。
 - **无网络请求**：插件不向外部发送数据；状态只保存在本地 profile。
 
 ## 安装
@@ -129,6 +141,7 @@ https://github.com/ZTHHero/dsh-settings-plus
 - **设置页大小记忆开关**：关闭后仍可在当前设置页拖动缩放，但不再保存；重新打开设置会回到默认大小，重新开启时记录当前大小。
 - **DeepSeek 隐藏开关**：默认关闭；打开后 `DeepSeek` 卡片隐藏，`DeepSeek账号` 始终保留。
 - **默认工作区**：选择目录后需退出应用再启动，切换和会话迁移才会执行。
+- **编辑并重发**：先手动停止正在生成的回复，再点该条用户消息旁的铅笔图标；直接在原消息气泡里修改后点「重发」（或按当前发送快捷键）。仅纯文本消息、仅最新一轮用户停止的回复可用；同一会话、原消息位置直接更新。
 - **状态文件**：`<profile>/.dsh-settings-plus/state.json`；删除它可以清除窗口记忆和默认工作区记账。
 
 ## 卸载

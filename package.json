@@ -1,7 +1,7 @@
 {
   "name": "dsh-settings-plus",
-  "version": "1.2.0",
-  "description": "Adds a Settings Enhanced section with a send shortcut, default workspace switching, moving a session between workspaces, permanent session deletion, Windows window position/size memory, a resizable settings dialog with size memory, and a DeepSeek model-card switch.",
+  "version": "1.3.0",
+  "description": "Adds a Settings Enhanced section with a send shortcut, default workspace switching, moving a session between workspaces, permanent session deletion, Windows window position/size memory, a resizable settings dialog with size memory, a DeepSeek model-card switch, and an inline pencil action that turns a just-stopped message bubble itself into an editor and resends it in place within the same conversation.",
   "type": "module",
   "main": "lib/index.js",
   "exports": {
@@ -25,6 +25,7 @@
       "inject": [
         "@deepseek-ai/dsh-client-ui-settings",
         "@deepseek-ai/dsh-client-ui-conversation",
+        "@deepseek-ai/dsh-client-ui-chat",
         "@deepseek-ai/dsh-client-ui-workspace"
       ]
     }
@@ -53,7 +54,8 @@
     "workspace",
     "window",
     "resize",
-    "session"
+    "session",
+    "edit"
   ],
   "repository": {
     "type": "git",

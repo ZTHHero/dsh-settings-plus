@@ -38,6 +38,10 @@ function fakeReact() {
       state.cursor += 1;
       state.effects.push(callback);
     },
+    useRef(initial) {
+      state.cursor += 1;
+      return { current: initial };
+    },
   };
 }
 
@@ -364,6 +368,7 @@ function loadClient(options = {}) {
     window,
     setCalls,
     contextMenuRegistrations,
+    components,
     hasComponent(id) {
       return components.has(id);
     },
@@ -379,10 +384,10 @@ function loadClient(options = {}) {
       setCalls.length = 0;
       for (const listener of listeners) listener();
     },
-    render(id = WORKSPACE_ROW) {
+    render(id = WORKSPACE_ROW, props = undefined) {
       react.state.cursor = 0;
       react.state.effects.length = 0;
-      const tree = components.get(id)();
+      const tree = components.get(id)(props);
       for (const effect of react.state.effects.slice()) effect();
       return tree;
     },
@@ -415,6 +420,19 @@ function findButton(node, label) {
   }
   if (node.type === "button" && flatten(node.props?.children).includes(label)) return node;
   return findButton(node.props?.children, label);
+}
+
+function findElement(node, predicate) {
+  if (node === null || node === undefined || typeof node !== "object") return undefined;
+  if (Array.isArray(node)) {
+    for (const child of node) {
+      const found = findElement(child, predicate);
+      if (found !== undefined) return found;
+    }
+    return undefined;
+  }
+  if (node.props !== undefined && predicate(node)) return node;
+  return findElement(node.props?.children, predicate);
 }
 
 function findSwitch(node, label) {
@@ -812,4 +830,123 @@ test("the narrow browser full-viewport layout hides the grip and widening brings
   assert.notEqual(dom.resizeHandle(), null);
   assert.equal(panel.style.width, "1000px");
   assert.equal(panel.style.height, "700px");
+});
+
+const EDIT_RESEND_ACTION = "dsh-settings-plus-edit-resend";
+
+function stoppedTurnChat(options = {}) {
+  const reason = options.reason ?? { kind: "aborted", reason: { kind: "user" } };
+  const turn = {
+    turn: 1,
+    start: { seq: 10 },
+    end: { seq: 20, data: { reason } },
+    status: "closed",
+  };
+  const userNode = {
+    kind: "user",
+    anchorSeq: 12,
+    data: {
+      messageId: "m1",
+      seq: 12,
+      content: options.content ?? [{ type: "text", text: "请修改这段提示词" }],
+    },
+  };
+  return {
+    order: ["u1"],
+    nodes: { values: () => [userNode] },
+    timeline: {
+      turnOrder: options.turnOrder ?? [1],
+      turns: new Map([[1, turn]]),
+    },
+  };
+}
+
+function editResendProps(chat, overrides = {}) {
+  return {
+    sessionId: "s1",
+    messageId: "m1",
+    useChat: selector => selector(chat),
+    useSession: selector => selector({ running: false, pendingSubmissions: [], openState: "open" }),
+    useInput: selector => selector({ phase: "plain", draft: "", attachmentIds: [], queue: [] }),
+    useSessions: selector => selector({ byId: { s1: { origin: undefined, retainedBy: { mainView: 1 } } } }),
+    ...overrides,
+  };
+}
+
+test("a stopped prompt gets an icon-only edit action", () => {
+  const tooltipCalls = [];
+  const harness = loadClient({
+    primitives: {
+      Tooltip(props) {
+        tooltipCalls.push(props);
+        return props.children;
+      },
+    },
+  });
+  assert.ok(harness.hasComponent(EDIT_RESEND_ACTION), "user-message action registered");
+  const tree = harness.render(EDIT_RESEND_ACTION, editResendProps(stoppedTurnChat()));
+  const button = findElement(tree, node => node.props?.["data-dsh-settings-plus-edit-resend"] !== undefined);
+  assert.ok(button !== null, "stopped latest prompt shows the action");
+  assert.equal(button.props.type, "button");
+  assert.equal(button.props["data-dsh-settings-plus-edit-resend"], "");
+  assert.equal(button.props["aria-label"], "编辑");
+  assert.equal(button.props.title, undefined, "the native Tooltip replaces the title attribute");
+  assert.equal(tooltipCalls.length, 1);
+  assert.equal(tooltipCalls[0].label, "编辑");
+  assert.equal(tooltipCalls[0].side, "bottom");
+  assert.equal(flatten(button).join(""), "", "the action shows only the pencil icon");
+});
+
+test("without the Tooltip primitive the edit label falls back to a title", () => {
+  const harness = loadClient();
+  const tree = harness.render(EDIT_RESEND_ACTION, editResendProps(stoppedTurnChat()));
+  const button = findElement(tree, node => node.props?.["data-dsh-settings-plus-edit-resend"] !== undefined);
+  assert.equal(button.props.title, "编辑");
+  assert.equal(button.props["aria-label"], "编辑");
+});
+
+test("the edit-and-resend action stays hidden outside the eligible stopped state", () => {
+  const harness = loadClient();
+  const eligible = editResendProps(stoppedTurnChat());
+  assert.ok(harness.render(EDIT_RESEND_ACTION, eligible), "sanity: baseline renders");
+
+  const completed = editResendProps(stoppedTurnChat({ reason: { kind: "completed" } }));
+  assert.equal(harness.render(EDIT_RESEND_ACTION, completed), null, "completed turn");
+
+  const hooked = editResendProps(stoppedTurnChat({ reason: { kind: "aborted", reason: { kind: "hook", reason: "x" } } }));
+  assert.equal(harness.render(EDIT_RESEND_ACTION, hooked), null, "non-user stop");
+
+  const older = editResendProps(stoppedTurnChat({ turnOrder: [1, 2] }));
+  assert.equal(harness.render(EDIT_RESEND_ACTION, older), null, "not the latest turn");
+
+  const running = editResendProps(stoppedTurnChat(), {
+    useSession: selector => selector({ running: true, pendingSubmissions: [], openState: "open" }),
+  });
+  assert.equal(harness.render(EDIT_RESEND_ACTION, running), null, "running session");
+
+  const drafting = editResendProps(stoppedTurnChat(), {
+    useInput: selector => selector({ phase: "plain", draft: "新的草稿", attachmentIds: [], queue: [] }),
+  });
+  assert.ok(harness.render(EDIT_RESEND_ACTION, drafting), "an unrelated composer draft does not block inline editing");
+
+  const queued = editResendProps(stoppedTurnChat(), {
+    useInput: selector => selector({ phase: "plain", draft: "", attachmentIds: [], queue: [{}] }),
+  });
+  assert.equal(harness.render(EDIT_RESEND_ACTION, queued), null, "pending queued input");
+
+  const attached = editResendProps(stoppedTurnChat({
+    content: [{ type: "text", text: "看这张图" }, { type: "image", attachment: { id: "image" } }],
+  }));
+  assert.equal(harness.render(EDIT_RESEND_ACTION, attached), null, "message with an attachment");
+
+  const side = editResendProps(stoppedTurnChat(), {
+    useSessions: selector => selector({ byId: { s1: { origin: "side", retainedBy: { mainView: 1 } } } }),
+  });
+  assert.equal(harness.render(EDIT_RESEND_ACTION, side), null, "side conversation");
+
+  const background = editResendProps(stoppedTurnChat(), {
+    useSessions: selector => selector({ byId: { s1: { origin: undefined, retainedBy: { mainView: 0 } } } }),
+  });
+  assert.equal(harness.render(EDIT_RESEND_ACTION, background), null, "not the main view");
+
 });
