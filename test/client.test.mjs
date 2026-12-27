@@ -232,23 +232,36 @@ function loadClient(options = {}) {
       return () => {};
     },
   };
+  const legacyWorkspaces = {
+    list: workspaceStore,
+    async create(input) {
+      ui.created.push(input);
+      return {
+        ok: true,
+        value: {
+          workspace: { workspaceId: "w-created", path: input.path, title: "created", sessionIds: [] },
+          created: true,
+        },
+      };
+    },
+  };
+  const modernWorkspaces = {
+    list: workspaceStore,
+    environments: {
+      getSnapshot: () => [],
+      subscribe: () => () => {},
+    },
+    async create(input) {
+      ui.created.push(input);
+      return { workspaceId: "w-created", defaultEnvironmentId: "env-created", path: input.path, title: "created", sessionIds: [] };
+    },
+  };
+  const splitWorkspaceService = options.workspaceService === "split";
   const ui = {
     created: [],
     opened: [],
     picked: "",
-    workspaces: {
-      list: workspaceStore,
-      async create(input) {
-        ui.created.push(input);
-        return {
-          ok: true,
-          value: {
-            workspace: { workspaceId: "w-created", path: input.path, title: "created", sessionIds: [] },
-            created: true,
-          },
-        };
-      },
-    },
+    workspaces: splitWorkspaceService ? undefined : legacyWorkspaces,
     async pickDirectory() {
       return ui.picked;
     },
@@ -279,6 +292,7 @@ function loadClient(options = {}) {
     inject() {},
     get(name) {
       if (name === "uiWorkspace") return ui;
+      if (name === "workspaces") return splitWorkspaceService ? modernWorkspaces : undefined;
       if (name === "sessions") return { list: sessionStore };
       return undefined;
     },
@@ -508,7 +522,7 @@ test("delete sits in the footer right after archive without its own separator", 
 });
 
 test("move submenu lists other workspaces and queues the chosen target", () => {
-  const harness = loadClient();
+  const harness = loadClient({ workspaceService: "split" });
   const sessionId = "session-11111111-1111-4111-8111-111111111111";
   harness.workspaceStore.snapshot = {
     items: [
@@ -531,7 +545,7 @@ test("move submenu lists other workspaces and queues the chosen target", () => {
   move.children[0].run();
   assert.deepEqual(harness.setCalls.at(-1), [
     "moveRequests",
-    [{ sessionId, targetPath: "E:\\new" }]
+    [{ sessionId, targetWorkspaceId: "w-new", targetPath: "E:\\new" }]
   ]);
 });
 
@@ -622,6 +636,19 @@ test("a renamed default Workspace is still found by its configured path", () => 
 
 test("Open registers a Workspace that disappeared after an interrupted migration", async () => {
   const harness = loadClient();
+  harness.setScope({ defaultWorkspaceDirectory: "E:\\old" });
+  harness.workspaceStore.snapshot = { items: [], archivedSessionIds: [], pinnedSessionIds: [] };
+  const tree = harness.render();
+  const button = findButton(tree, "打开");
+  assert.notEqual(button, undefined);
+  button.props.onClick();
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  assert.deepEqual(harness.ui.created, [{ path: "E:\\old" }]);
+  assert.deepEqual(harness.ui.opened, ["w-created"]);
+});
+
+test("Open registers a missing Workspace through the 0.4 workspaces service", async () => {
+  const harness = loadClient({ workspaceService: "split" });
   harness.setScope({ defaultWorkspaceDirectory: "E:\\old" });
   harness.workspaceStore.snapshot = { items: [], archivedSessionIds: [], pinnedSessionIds: [] };
   const tree = harness.render();

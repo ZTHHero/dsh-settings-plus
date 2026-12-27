@@ -4,6 +4,8 @@
 
 插件以 **profile bundle** 安装。安装后，设置左侧会新增一个独立的 **设置增强** 分区，页面标题旁显示当前版本。
 
+兼容 DSH 0.4 的工作区环境（workspace v3）；旧版 DSH 的 workspace v2 数据仍可继续使用。
+
 > Settings Enhanced for DeepSeek Harness — send shortcut, deferred default-workspace switch, permanent session deletion, window position/size memory on Windows, a resizable settings dialog with size memory, a DeepSeek provider-card switch, and edit-and-resend for a just-stopped message.
 
 版本变更见 [CHANGELOG.md](CHANGELOG.md)。
@@ -24,26 +26,27 @@
 选择一个目录作为默认工作区：
 
 - 选择后会弹出确认框；
-- 真正的目录切换和会话迁移在**退出应用时**执行；
+- 真正的目录切换在**退出应用时**执行；
 - 下次启动时 Host 会把结果写回设置：成功显示新目录并清掉待重启提示，失败显示原因；
-- 旧默认工作区里没迁移完的会话会在下次退出时继续尝试。
-
-DSH 没有“修改工作区路径”的接口，因此这个功能需要在退出时改写工作区注册表、迁移会话日志与投影缓存。
+- DSH 0.4 中，默认工作区保留身份和自己的环境，只把该环境的**主目录**更新为所选目录；其它附加目录及顺序保留。已有会话仍属于该工作区，并按 DSH 的会话环境规则在下一轮使用新目录（不移动会话日志、不改写 `cwd` 或投影缓存）；新会话从新主目录开始。
+- 旧版 DSH 的 workspace v2 数据仍按原方式在退出时重写目录并迁移会话、日志和投影缓存；旧默认工作区里没迁移完的会话会在下次退出时继续尝试。
 
 ### 3. 移动会话到工作区
 
 会话行的「…」菜单里新增 **移动到工作区**，子菜单会列出当前会话所在工作区之外的其它工作区：
 
 - 选择目标工作区后，只移动选中的这个会话，其它会话不动；
-- 退出 DSH 时执行迁移，重启后会话出现在目标工作区；
+- 退出 DSH 时执行移动，重启后会话出现在目标工作区；
 - 每个会话可以单独指定目标，不会简单地全部移动到默认工作区；
-- Host 会先备份，然后迁移会话日志、header 中的 `cwd`、projection cache 和 workspace 记录。
+- 目标同时携带 `workspaceId`，所以多个工作区使用相同目录时也不会选错目标；
+- DSH 0.4 中，移动只改变会话的工作区成员关系（`sessionIds`），不改写会话日志、起始目录或会话已跟随的环境（0.4 不支持让已有会话改跟另一个环境）；旧版 DSH 仍迁移日志、header `cwd`、projection cache 和 workspace 记录。
 
 ### 4. 永久删除会话
 
 会话行的「…」菜单里新增「删除会话」：
 
-- 先归档，再从磁盘删除会话日志与投影缓存；
+- 先归档，再删除会话；
+- DSH 0.4 起调用 Host 原生 `workspaceRegistry.deleteSession`：连同子代理/侧边对话，清理会话日志、投影缓存以及工作区成员、归档和置顶引用；原生接口不可用时回退到插件自己的存储删除；
 - 选中的会话也能删：删完自动跳到它后面那个会话；如果它已经是最后一个，就在同一工作区新建一个会话；
 - 归档和删除在同一组菜单页脚中，紧跟在原生「归档」后面。
 
@@ -111,7 +114,8 @@ DSH 没有“修改工作区路径”的接口，因此这个功能需要在退�
   - 在模型设置页做 DeepSeek 卡片的可见性处理。
 - **设置页大小**：保存在插件配置的 `settingsSize`（`{ width, height }`，CSS 像素）和 `rememberSettingsSize` 开关中；不占用 `state.json`。已保存的大小在视口变化时会重新限制到可视范围，不会覆盖原始记录。
 - **唯一状态文件**：`<profile>/.dsh-settings-plus/state.json`。里面包含默认工作区切换记账、`rememberWindow`、`hideDeepSeekModel` 和上次窗口 `window`。Host 与 PowerShell watcher 通过 `state.json.lock` 目录串行化写入。
-- **移动会话**：Client 通过子菜单把 `{sessionId, targetPath}` 加入 config 的 `moveRequests`；Host 退出钩子调用 `moveSessionToWorkspace` 迁移存储并更新 workspace 记录，成功的请求从队列清除，失败的请求保留到下次退出重试。
+- **移动会话**：Client 通过子菜单把 `{sessionId, targetWorkspaceId, targetPath}` 加入 config 的 `moveRequests`；Host 退出钩子调用 `moveSessionToWorkspace` 更新 workspace 记录（旧版 v2 还会迁移会话存储），成功的请求从队列清除，失败的请求保留到下次退出重试。
+- **DSH 0.4 工作区环境（workspace v3）**：`switch.js` 同时识别 v2 与 v3 注册表。v3 下，默认工作区切换改写该工作区 `defaultEnvironmentId` 所指环境的 `resources`（新目录作为主目录，附加目录保留）；移动会话通过 `targetWorkspaceId` 定位目标、只改两个工作区的 `sessionIds`，不搬运会话日志。Client 优先使用 0.4 新增的公开 `workspaces` 服务，并兼容 `create()` 直接返回 `WorkspaceView` 的新签名。
 - **窗口记忆**：profile 插件没有 Electron BrowserWindow API，因此通过包内 PowerShell 脚本调用 Win32 窗口 API。Host 启动时同步恢复（代价是一次 PowerShell 冷启动，约 1.5 秒），之后由 watcher 持续保存；Windows 专用。退出时**不再**同步调用 PowerShell：桌面 shell 会一直等到 Host 退出才 `app.quit()`，而单实例锁要到 Electron 主进程退出才释放，退出钩子里的 `spawnSync` 会让这段时间变成 1.5 秒以上，期间双击图标启动的新实例会静默退出。placement 由 watcher 负责落盘，`window.log` 里能看到 `saved` / `final save`、`exit hook ...ms` 记录。
 - **DeepSeek 隐藏**：原生模型设置把 provider 渲染成带 `rowName` 的 `li`；账号卡片额外带 `accountStatus`。插件先用样式把 provider 卡片设为不可见，MutationObserver 同步扫描后只显示非目标卡片，从而保留 `DeepSeek账号` 并消除闪烁。
 - **编辑并重发**：Client 把原用户消息气泡的 `[data-message-bubble]` 标记为编辑态，隐藏原有内容并用 React portal 把 `textarea` 直接挂进该气泡（气泡下方动作行显示「取消 / 重发」），经 `editResendRequests` / `editResendResults` 配置队列与 Host 通信。Host 用 `session.append('user/message', …, { surfaceOp: { op: 'replace', startSeq, endSeq }, sourceEventSeqs })` 替换停止回合的模型可见输入，随后 `agent.followup()` 发送空 continuation 消息唤醒同一会话。编辑后的展示映射保存在浏览器 `localStorage` 的 `dsh-settings-plus.edit-resends.v1`，用于刷新后继续把原气泡显示为新文本并隐藏旧行；原始日志保留审计记录，不删除旧回合事件。再次停止后可基于记录的 `replacementSeq` 继续编辑。
@@ -140,7 +144,7 @@ https://github.com/ZTHHero/dsh-settings-plus
 - **窗口记忆开关**：关闭后立即停止记录/恢复；重新打开时先记录当前窗口，再继续跟踪。
 - **设置页大小记忆开关**：关闭后仍可在当前设置页拖动缩放，但不再保存；重新打开设置会回到默认大小，重新开启时记录当前大小。
 - **DeepSeek 隐藏开关**：默认关闭；打开后 `DeepSeek` 卡片隐藏，`DeepSeek账号` 始终保留。
-- **默认工作区**：选择目录后需退出应用再启动，切换和会话迁移才会执行。
+- **默认工作区**：选择目录后需退出应用再启动，目录切换才会执行（DSH 0.4 下会更新默认工作区环境的主目录）。
 - **编辑并重发**：先手动停止正在生成的回复，再点该条用户消息旁的铅笔图标；直接在原消息气泡里修改后点「重发」（或按当前发送快捷键）。仅纯文本消息、仅最新一轮用户停止的回复可用；同一会话、原消息位置直接更新。
 - **状态文件**：`<profile>/.dsh-settings-plus/state.json`；删除它可以清除窗口记忆和默认工作区记账。
 

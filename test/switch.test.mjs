@@ -15,6 +15,8 @@ import {
   rewriteSessionCwd,
   samePath,
   syncAppliedSwitch,
+  usesWorkspaceEnvironments,
+  workspaceMainDirectory,
   writeSwitchState,
 } from "../lib/switch.js";
 
@@ -64,6 +66,42 @@ function workspaceDocument({ defaultWorkspaceId, records, archived = [], pinned 
       pinnedSessionIds: pinned,
     },
     tables: { workspaces: tables },
+  };
+}
+
+function workspaceDocumentV3({ defaultWorkspaceId, records, archived = [], pinned = [] }) {
+  const workspaces = {};
+  const environments = {};
+  const ids = [];
+  for (const [id, spec] of Object.entries(records)) {
+    const environmentId = spec.environmentId ?? `env-${id}`;
+    const directories = Array.isArray(spec.directories) ? spec.directories : spec.directory === undefined ? [] : [spec.directory];
+    if (spec.writeEnvironment !== false) {
+      environments[environmentId] = {
+        resources: directories.map((path) => ({ kind: "dir", path })),
+        createdAt: "env-created",
+        updatedAt: "env-updated",
+      };
+    }
+    workspaces[id] = {
+      title: spec.title,
+      defaultEnvironmentId: environmentId,
+      sessionIds: spec.sessionIds ?? [],
+      createdAt: spec.createdAt ?? "a",
+      updatedAt: spec.updatedAt ?? "a",
+    };
+    ids.push(id);
+  }
+  return {
+    unit: { name: "workspace", version: 3 },
+    global: {
+      initialized: true,
+      ...(defaultWorkspaceId === undefined ? {} : { defaultWorkspaceId }),
+      workspaceIds: ids,
+      archivedSessionIds: archived,
+      pinnedSessionIds: pinned,
+    },
+    tables: { workspaces, environments },
   };
 }
 
@@ -221,6 +259,183 @@ test("switch moves sessions to the correct bucket, rewrites caches and settles t
     assert.equal(again.switched, false);
     assert.equal(again.moved, 0);
     assert.equal(readFileSync(file, "utf8"), before);
+  } finally {
+    rmSync(home, { recursive: true, force: true });
+  }
+});
+
+test("v3 switch replaces the default environment's main directory without moving session logs", () => {
+  const home = makeHome();
+  try {
+    const oldDirectory = targetNamed(home, "old v3");
+    const newDirectory = targetNamed(home, "new v3");
+    const extraDirectory = targetNamed(home, "extra v3");
+    const otherDirectory = targetNamed(home, "other v3");
+    const live = "session-11111111-1111-4111-8111-111111111111";
+    const oldKey = referenceProjectKey(oldDirectory);
+    const logFile = writeSession(home, oldKey, live, oldDirectory);
+    const cacheFile = writeProjectionCache(home, live, oldDirectory);
+    const logBefore = readFileSync(logFile);
+    const cacheBefore = readFileSync(cacheFile);
+    const beforeDocument = workspaceDocumentV3({
+      defaultWorkspaceId: "workspace-default",
+      records: {
+        "workspace-other": { title: "Other", directory: otherDirectory, sessionIds: [] },
+        "workspace-default": { title: "My default", directories: [oldDirectory, extraDirectory], sessionIds: [live], updatedAt: "before" },
+      },
+    });
+    assert.equal(usesWorkspaceEnvironments(beforeDocument), true);
+    const file = writeRegistry(home, beforeDocument);
+
+    const summary = applyPendingSwitch({ pendingDefaultDirectory: newDirectory, defaultWorkspaceDirectory: oldDirectory }, home);
+    assert.equal(summary.switched, true);
+    assert.equal(summary.appliedDirectory, newDirectory);
+    assert.equal(summary.moved, 0);
+    assert.equal(summary.failed, 0);
+
+    const document = readJson(file);
+    assert.equal(document.unit.version, 3);
+    assert.equal(document.global.defaultWorkspaceId, "workspace-default");
+    assert.deepEqual(document.global.workspaceIds, ["workspace-other", "workspace-default"]);
+    const record = document.tables.workspaces["workspace-default"];
+    assert.equal("path" in record, false);
+    assert.equal(record.defaultEnvironmentId, "env-workspace-default");
+    assert.deepEqual(record.sessionIds, [live]);
+    assert.equal(workspaceMainDirectory(document, record), newDirectory);
+    assert.deepEqual(document.tables.environments["env-workspace-default"].resources, [
+      { kind: "dir", path: newDirectory },
+      { kind: "dir", path: extraDirectory },
+    ]);
+    assert.deepEqual(document.tables.workspaces["workspace-other"], beforeDocument.tables.workspaces["workspace-other"]);
+    assert.deepEqual(document.tables.environments["env-workspace-other"], beforeDocument.tables.environments["env-workspace-other"]);
+
+    assert.deepEqual(readFileSync(logFile), logBefore, "the Session log stayed at its original path and bytes");
+    assert.deepEqual(readFileSync(cacheFile), cacheBefore, "the projection cache stayed unchanged");
+    assert.equal(statSync(join(home, "sessions", referenceProjectKey(newDirectory), live), { throwIfNoEntry: false }), undefined);
+
+    const backup = readJson(join(summary.backup, "workspace.json"));
+    assert.equal(backup.tables.environments["env-workspace-default"].resources[0].path, oldDirectory);
+    const state = readSwitchState(home);
+    assert.equal(state.appliedPending, newDirectory);
+    assert.equal(state.appliedDirectory, newDirectory);
+    assert.equal(state.failure, "");
+
+    const afterText = readFileSync(file, "utf8");
+    const again = applyPendingSwitch({ pendingDefaultDirectory: newDirectory, defaultWorkspaceDirectory: oldDirectory }, home);
+    assert.equal(again.switched, false);
+    assert.equal(again.moved, 0);
+    assert.equal(readFileSync(file, "utf8"), afterText, "re-applying the same directory is a no-op");
+  } finally {
+    rmSync(home, { recursive: true, force: true });
+  }
+});
+
+test("v3 switch creates a default Workspace when the first-use identity points nowhere", () => {
+  const home = makeHome();
+  try {
+    const target = targetNamed(home, "v3 created default");
+    const other = targetNamed(home, "v3 other");
+    const file = writeRegistry(
+      home,
+      workspaceDocumentV3({
+        defaultWorkspaceId: "deleted-default",
+        records: {
+          other: { title: "Other", directory: other, sessionIds: [] },
+        },
+      }),
+    );
+    const summary = applyPendingSwitch({ pendingDefaultDirectory: target, defaultWorkspaceDirectory: "" }, home);
+    assert.equal(summary.switched, true);
+    assert.equal(summary.appliedDirectory, target);
+    const document = readJson(file);
+    const defaultId = document.global.defaultWorkspaceId;
+    assert.notEqual(defaultId, "deleted-default");
+    assert.ok(document.tables.workspaces[defaultId]);
+    assert.equal(document.tables.workspaces[defaultId].title, "default-workspace");
+    assert.equal(workspaceMainDirectory(document, document.tables.workspaces[defaultId]), target);
+    assert.deepEqual(document.global.workspaceIds, [defaultId, "other"]);
+    const environment = document.tables.environments[document.tables.workspaces[defaultId].defaultEnvironmentId];
+    assert.deepEqual(environment.resources, [{ kind: "dir", path: target }]);
+  } finally {
+    rmSync(home, { recursive: true, force: true });
+  }
+});
+
+test("v3 moveSessionToWorkspace moves only membership and chooses the target by workspace id", () => {
+  const home = makeHome();
+  try {
+    const sharedDirectory = targetNamed(home, "shared v3");
+    const moved = "session-33333333-3333-4333-8333-333333333333";
+    const kept = "session-44444444-4444-4444-8444-444444444444";
+    const bucket = referenceProjectKey(sharedDirectory);
+    const logFile = writeSession(home, bucket, moved, sharedDirectory);
+    writeSession(home, bucket, kept, sharedDirectory);
+    const cacheFile = writeProjectionCache(home, moved, sharedDirectory);
+    const logBefore = readFileSync(logFile);
+    const cacheBefore = readFileSync(cacheFile);
+    const beforeDocument = workspaceDocumentV3({
+      records: {
+        "workspace-old": { title: "Old", directory: sharedDirectory, sessionIds: [moved, kept] },
+        "workspace-target-a": { title: "First same directory", directory: sharedDirectory, sessionIds: [] },
+        "workspace-target-b": { title: "Second same directory", directory: sharedDirectory, sessionIds: [] },
+      },
+    });
+    const file = writeRegistry(home, beforeDocument);
+
+    const result = moveSessionToWorkspace(home, moved, sharedDirectory, "workspace-target-b");
+    assert.equal(result.ok, true);
+    assert.equal(result.moved, true);
+    assert.equal(result.from, sharedDirectory);
+    assert.equal(result.to, sharedDirectory);
+    const document = readJson(file);
+    assert.deepEqual(document.tables.workspaces["workspace-old"].sessionIds, [kept]);
+    assert.deepEqual(document.tables.workspaces["workspace-target-a"].sessionIds, []);
+    assert.deepEqual(document.tables.workspaces["workspace-target-b"].sessionIds, [moved]);
+    assert.deepEqual(document.tables.environments, beforeDocument.tables.environments);
+    assert.deepEqual(readFileSync(logFile), logBefore, "the Session log is untouched");
+    assert.deepEqual(readFileSync(cacheFile), cacheBefore, "the projection cache is untouched");
+    assert.equal(statSync(join(result.backup, "workspace.json"), { throwIfNoEntry: false }).isFile(), true);
+
+    const afterText = readFileSync(file, "utf8");
+    const again = moveSessionToWorkspace(home, moved, sharedDirectory, "workspace-target-b");
+    assert.equal(again.ok, true);
+    assert.equal(again.moved, false);
+    assert.equal(readFileSync(file, "utf8"), afterText);
+  } finally {
+    rmSync(home, { recursive: true, force: true });
+  }
+});
+
+test("v3 applyPendingSessionMoves targets the workspace id from a queued request", () => {
+  const home = makeHome();
+  try {
+    const source = targetNamed(home, "v3 queue source");
+    const target = targetNamed(home, "v3 queue target");
+    const sessionId = "session-55555555-5555-4555-8555-555555555555";
+    const logFile = writeSession(home, referenceProjectKey(source), sessionId, source);
+    writeProjectionCache(home, sessionId, source);
+    writeRegistry(
+      home,
+      workspaceDocumentV3({
+        records: {
+          "workspace-old": { title: "Old", directory: source, sessionIds: [sessionId] },
+          "workspace-new": { title: "New", directory: target, sessionIds: [] },
+        },
+      }),
+    );
+    const request = { sessionId, targetWorkspaceId: "workspace-new", targetPath: target };
+    const results = applyPendingSessionMoves({ moveRequests: { get: () => [request] } }, home);
+    assert.equal(results.length, 1);
+    assert.equal(results[0].ok, true);
+    assert.equal(results[0].moved, true);
+    assert.equal(results[0].from, source);
+    assert.equal(results[0].to, target);
+    assert.deepEqual(results[0].request, request);
+    const document = readJson(join(home, "storages", "workspace.json"));
+    assert.deepEqual(document.tables.workspaces["workspace-old"].sessionIds, []);
+    assert.deepEqual(document.tables.workspaces["workspace-new"].sessionIds, [sessionId]);
+    assert.equal(headerCwd(logFile), source);
+    assert.equal(statSync(join(home, "sessions", referenceProjectKey(target), sessionId), { throwIfNoEntry: false }), undefined);
   } finally {
     rmSync(home, { recursive: true, force: true });
   }
