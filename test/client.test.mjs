@@ -42,6 +42,10 @@ function fakeReact() {
       state.cursor += 1;
       return { current: initial };
     },
+    useId() {
+      state.cursor += 1;
+      return `test-${state.cursor}`;
+    },
   };
 }
 
@@ -190,6 +194,7 @@ function loadClient(options = {}) {
   const contextMenuRegistrations = [];
   const components = new Map();
   const sectionIcons = new Map();
+  const slotRegistrations = [];
   const setCalls = [];
   const listeners = new Set();
   const scope = {
@@ -277,12 +282,13 @@ function loadClient(options = {}) {
         factory();
       },
       register(spec, component) {
+        slotRegistrations.push({ spec, component });
         /* The icon slot may reuse the section id; keep it out of the section map. */
         if (spec.name === "settings.section.icon") {
           sectionIcons.set(spec.id, component);
           return () => {};
         }
-        components.set(spec.id, component);
+        if (typeof spec.id === "string") components.set(spec.id, component);
         return () => {};
       },
     },
@@ -382,6 +388,7 @@ function loadClient(options = {}) {
     window,
     setCalls,
     contextMenuRegistrations,
+    slotRegistrations,
     components,
     hasComponent(id) {
       return components.has(id);
@@ -447,6 +454,17 @@ function findElement(node, predicate) {
   }
   if (node.props !== undefined && predicate(node)) return node;
   return findElement(node.props?.children, predicate);
+}
+
+function collectElements(node, predicate, out = []) {
+  if (node === null || node === undefined || typeof node !== "object") return out;
+  if (Array.isArray(node)) {
+    for (const child of node) collectElements(child, predicate, out);
+    return out;
+  }
+  if (node.props !== undefined && predicate(node)) out.push(node);
+  collectElements(node.props?.children, predicate, out);
+  return out;
 }
 
 function findSwitch(node, label) {
@@ -674,6 +692,65 @@ test("the settings section offers a switch for remembering the settings page siz
   assert.equal(toggle.props["aria-checked"], "false");
   toggle.props.onClick();
   assert.deepEqual(harness.setCalls.at(-1), ["rememberSettingsSize", true]);
+});
+
+test("the Plugins page bundle configuration reuses every settings row", () => {
+  const harness = loadClient();
+  const registration = harness.slotRegistrations.find((entry) => entry.spec.name === "plugins.bundle.config");
+  assert.ok(registration, "bundle configuration registered");
+  assert.equal(registration.spec.key, "dsh-settings-plus");
+  harness.react.state.cursor = 0;
+  harness.react.state.effects.length = 0;
+  const tree = registration.component({ view: "page" });
+  for (const effect of harness.react.state.effects.slice()) effect();
+  const pluginPageText = flatten(tree).join("\n");
+  const settingsPageText = flatten(harness.render()).join("\n");
+  for (const label of [
+    "发送快捷键",
+    "默认工作区目录",
+    "记住窗口位置和大小",
+    "记录设置页大小",
+    "隐藏设置中的 DeepSeek 选项",
+  ]) {
+    assert.match(settingsPageText, new RegExp(label));
+    assert.match(pluginPageText, new RegExp(label));
+  }
+  assert.match(pluginPageText, /选择发送消息的按键；另一个按键用于换行/);
+  assert.match(pluginPageText, /在 设置 → 模型 中隐藏名为「DeepSeek」的提供方卡片/);
+  /* The bundle hero already carries the title and version; the embedded form keeps only its rows. */
+  assert.doesNotMatch(pluginPageText, /以下设置由 dsh-settings-plus 插件提供/);
+});
+
+test("the settings page uses the General Settings section layout", () => {
+  const harness = loadClient();
+  const tree = harness.render();
+  const root = findElement(tree, (node) => node.props?.["data-dsh-settings-plus-settings"] !== undefined);
+  assert.ok(root, "settings root rendered");
+  assert.equal(root.props.style.padding, "8px 0");
+  assert.equal(root.props.style.gap, "28px");
+  const title = findElement(root, (node) => node.type === "h2");
+  assert.equal(title.props.style.fontSize, "18px");
+  assert.equal(title.props.style.lineHeight, "28px");
+  assert.equal(title.props.style.fontWeight, 500);
+  const groups = collectElements(root, (node) => node.props?.["data-dsh-settings-plus-group"] !== undefined);
+  assert.equal(groups.length, 2);
+  assert.deepEqual(
+    groups.map((group) => flatten(findElement(group, (node) => node.type === "h3")).join("")),
+    ["交互与工作区", "窗口与显示"],
+  );
+  for (const group of groups) {
+    const heading = findElement(group, (node) => node.type === "h3");
+    assert.equal(group.props["aria-labelledby"], heading.props.id);
+    assert.ok(heading.props.id);
+    const card = findElement(group, (node) => node.props?.["data-dsh-settings-plus-card"] !== undefined);
+    assert.ok(card, "settings card rendered");
+    assert.equal(card.props.style.padding, "0 16px");
+    assert.match(card.props.style.border, /settings-card-stroke/);
+    assert.match(card.props.style.background, /settings-card-fill/);
+    const rows = collectElements(card, (node) => node.props?.["data-dsh-settings-plus-row"] !== undefined);
+    assert.ok(rows.length >= 2, "rows sit inside the card");
+  }
+  assert.doesNotMatch(flatten(tree).join("\n"), /以下设置由 dsh-settings-plus 插件提供/);
 });
 
 test("the settings page restores its remembered size and clamps it to the viewport", () => {

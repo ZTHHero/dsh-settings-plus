@@ -2,7 +2,7 @@
 
 给 DeepSeek Harness 补上一些原生设置里没有的能力：发送快捷键、默认工作区切换、永久删除会话、窗口位置/大小记忆、设置页拖动缩放与大小记忆、隐藏模型设置里的 DeepSeek 提供方卡片，以及停止后编辑并重发刚发送的消息。
 
-插件以 **profile bundle** 安装。安装后，设置左侧会新增一个独立的 **设置增强** 分区，页面标题旁显示当前版本。
+插件以 **profile bundle** 安装。安装后，设置左侧会新增一个独立的 **设置增强** 分区，页面标题旁显示当前版本；左侧 **插件** 页里 `dsh-settings-plus` 的 **设置** Tab 也直接提供同一组设置，无需再点进组件配置页。
 
 兼容 DSH 0.4 的工作区环境（workspace v3）；旧版 DSH 的 workspace v2 数据仍可继续使用。
 
@@ -106,7 +106,8 @@
   - 在退出时处理移动会话请求和默认工作区切换；
   - 管理窗口记忆和跨进程状态。
 - **Client 半侧**（`lib/client.js`）：
-  - 注册 `settings.section` 设置分区；
+  - 注册 `settings.section` 设置分区；设置页沿用 DSH「通用设置」的标题、分组、圆角卡片与行分隔样式，选择器和开关复用原生视觉规范；
+  - 注册 `plugins.bundle.config`（key 为 `dsh-settings-plus`），把同一组设置行显示在 DSH 0.4 插件页的 **设置** Tab；设置页和插件页共用 `SettingsGroups`，不会出现两套实现不同步；
   - 注册会话右键菜单的子菜单（移动、删除）；
   - 在 `conversation.chat.user-actions` 注册仅显示铅笔图标的「编辑并重发」按钮：只在最新回合因用户停止后出现，在原消息位置打开内联编辑框，并通过插件的 volatile config 请求队列交给 Host 应用；
   - 通过 `configForms` 读写插件设置；
@@ -135,7 +136,7 @@ https://github.com/ZTHHero/dsh-settings-plus
 
 ## 使用
 
-- **设置 → 设置增强**：发送快捷键、默认工作区、窗口记忆开关、设置页大小记忆开关、DeepSeek 隐藏开关。
+- **设置 → 设置增强**（或 **插件 → dsh-settings-plus → 设置**）：发送快捷键、默认工作区、窗口记忆开关、设置页大小记忆开关、DeepSeek 隐藏开关。
 - **默认值**：
   - 发送快捷键：`Enter` 发送；
   - 记住窗口位置和大小：开启；
