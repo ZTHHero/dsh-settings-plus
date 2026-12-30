@@ -87,7 +87,9 @@
 
 手动停止最新一轮回复后，这条用户消息的操作行中会出现一个铅笔图标按钮（使用与复制图标相同的原生 Tooltip，悬停提示为「编辑」）：
 
-- 点击后，**原用户消息气泡本身变成可编辑的输入框**，原文本自动填入并获得焦点；气泡下方出现「取消 / 重发」，点击「重发」或按当前发送快捷键即可提交，`Esc` 取消；
+- 点击后，在原用户消息所在位置打开与**原生输入框同款样式的编辑卡片**：沿用原生 composer 的表面、圆角、描边/阴影、字体、左下角圆形「+」按钮、圆形发送按钮和发送快捷键；不显示权限和模型选择。输入框会随文本自动换行并增高（超过上限后内部滚动），不会截断长文本；点击「+」按钮会在光标处打开引用候选，以**独立悬浮弹窗**显示在卡片外，选择后插入引用，不选择则不会改动文本；
+- 编辑输入框支持与原生输入框一致的 `@` 引用：输入 `@` 或 `@"` 后同样以悬浮弹窗按分组显示**文件与文件夹、对话、子智能体、插件**候选，可用上下键选择、Enter/Tab 插入。文件目录可继续补全，含空格的文件路径自动使用引号；对话和插件分别插入原生可识别的 canonical mention，并随编辑后的消息一起发送；
+- 关闭按钮为悬浮在卡片右上角（位置向左下微调）的紧凑圆形图标按钮（24px），带有默认灰色圆形背景，悬停时背景加深；点击即可退出编辑并恢复原消息，`Esc` 同样可退出（候选列表打开时先关闭候选列表）。原文本自动填入并获得焦点，点击发送按钮或按当前发送快捷键即可提交；
 - 重发后**仍停留在同一个会话、同一条消息上**：原消息气泡直接显示编辑后的文本，被停止的回复及其上下文会被隐藏，助手按新文本继续生成；不会新建会话，也不会追加一条新的用户消息气泡；
 - 实现上，Host 把编辑后的文本作为一条 surface replacement 消息追加到会话日志，替换掉被停止回合的模型可见输入（`surfaceOp: { op: 'replace', ... }`），再通过空 continuation 唤醒同一 Agent 生成新回合。原始日志仍然只追加、不删除历史事件；浏览器依据本地映射把原来那条用户消息显示为新文本并隐藏被替换的旧行；
 - 仅对**最新一轮**中由**用户手动停止**的回合的**主用户消息**显示；只支持纯文本消息。带图片或文件附件的消息、运行中、有排队消息或子智能体/侧栏分支中时不显示；
@@ -105,11 +107,11 @@
   - 处理会话删除请求；
   - 在退出时处理移动会话请求和默认工作区切换；
   - 管理窗口记忆和跨进程状态。
-- **Client 半侧**（`lib/client.js`）：
+- **Client 半侧**（源码位于 `src/client/`，由 `npm run build:client` 打包为单文件 `lib/client.js`）：
   - 注册 `settings.section` 设置分区；设置页沿用 DSH「通用设置」的标题、分组、圆角卡片与行分隔样式，选择器和开关复用原生视觉规范；
   - 注册 `plugins.bundle.config`（key 为 `dsh-settings-plus`），把同一组设置行显示在 DSH 0.4 插件页的 **设置** Tab；设置页和插件页共用 `SettingsGroups`，不会出现两套实现不同步；
   - 注册会话右键菜单的子菜单（移动、删除）；
-  - 在 `conversation.chat.user-actions` 注册仅显示铅笔图标的「编辑并重发」按钮：只在最新回合因用户停止后出现，在原消息位置打开内联编辑框，并通过插件的 volatile config 请求队列交给 Host 应用；
+  - 在 `conversation.chat.user-actions` 注册仅显示铅笔图标的「编辑并重发」按钮：只在最新回合因用户停止后出现，在原消息所在行打开与原生输入框同款的编辑卡片（不含权限、模型选择，右上角关闭图标按钮），并通过插件的 volatile config 请求队列交给 Host 应用；
   - 通过 `configForms` 读写插件设置；
   - 在原生设置弹窗挂载时附加右下角拖动柄，处理指针拖动 / 方向键缩放并记忆大小；
   - 在模型设置页做 DeepSeek 卡片的可见性处理。
@@ -119,8 +121,14 @@
 - **DSH 0.4 工作区环境（workspace v3）**：`switch.js` 同时识别 v2 与 v3 注册表。v3 下，默认工作区切换改写该工作区 `defaultEnvironmentId` 所指环境的 `resources`（新目录作为主目录，附加目录保留）；移动会话通过 `targetWorkspaceId` 定位目标、只改两个工作区的 `sessionIds`，不搬运会话日志。Client 优先使用 0.4 新增的公开 `workspaces` 服务，并兼容 `create()` 直接返回 `WorkspaceView` 的新签名。
 - **窗口记忆**：profile 插件没有 Electron BrowserWindow API，因此通过包内 PowerShell 脚本调用 Win32 窗口 API。Host 启动时同步恢复（代价是一次 PowerShell 冷启动，约 1.5 秒），之后由 watcher 持续保存；Windows 专用。退出时**不再**同步调用 PowerShell：桌面 shell 会一直等到 Host 退出才 `app.quit()`，而单实例锁要到 Electron 主进程退出才释放，退出钩子里的 `spawnSync` 会让这段时间变成 1.5 秒以上，期间双击图标启动的新实例会静默退出。placement 由 watcher 负责落盘，`window.log` 里能看到 `saved` / `final save`、`exit hook ...ms` 记录。
 - **DeepSeek 隐藏**：原生模型设置把 provider 渲染成带 `rowName` 的 `li`；账号卡片额外带 `accountStatus`。插件先用样式把 provider 卡片设为不可见，MutationObserver 同步扫描后只显示非目标卡片，从而保留 `DeepSeek账号` 并消除闪烁。
-- **编辑并重发**：Client 把原用户消息气泡的 `[data-message-bubble]` 标记为编辑态，隐藏原有内容并用 React portal 把 `textarea` 直接挂进该气泡（气泡下方动作行显示「取消 / 重发」），经 `editResendRequests` / `editResendResults` 配置队列与 Host 通信。Host 用 `session.append('user/message', …, { surfaceOp: { op: 'replace', startSeq, endSeq }, sourceEventSeqs })` 替换停止回合的模型可见输入，随后 `agent.followup()` 发送空 continuation 消息唤醒同一会话。编辑后的展示映射保存在浏览器 `localStorage` 的 `dsh-settings-plus.edit-resends.v1`，用于刷新后继续把原气泡显示为新文本并隐藏旧行；原始日志保留审计记录，不删除旧回合事件。再次停止后可基于记录的 `replacementSeq` 继续编辑。
+- **编辑并重发**：Client 把原用户消息所在的 Chat 行标记为编辑态并隐藏原有内容，用 React portal 把编辑卡片挂到该行的独立 host（复用原生 composer 的 `--dsw-specific-input-major`、圆角面板、soft elevation、`--dsh-content-font-size` 和 32px 圆形发送按钮 token，不渲染权限和模型选择，右上角关闭图标按钮调用取消逻辑）。卡片文本经 `editResendRequests` / `editResendResults` 配置队列交给 Host；Host 用 `session.append('user/message', …, { surfaceOp: { op: 'replace', startSeq, endSeq }, sourceEventSeqs })` 替换停止回合的模型可见输入，随后 `agent.followup()` 发送空 continuation 消息唤醒同一会话。编辑后的展示映射保存在浏览器 `localStorage` 的 `dsh-settings-plus.edit-resends.v1`，用于刷新后继续把原气泡显示为新文本并隐藏旧行；原始日志保留审计记录，不删除旧回合事件。再次停止后可基于记录的 `replacementSeq` 继续编辑。
 - **无网络请求**：插件不向外部发送数据；状态只保存在本地 profile。
+
+## 开发与构建
+
+- 客户端源码按功能拆分为 `src/client/core.js`、`services.js`、`edit-resend.js`、`workspace.js`、`settings-ui.js`、`settings-resize.js`、`interactions.js`、`styles.js`、`index.js`。
+- 安装开发依赖后运行 `npm run build:client` 生成 `lib/client.js`；`npm test` 和 `npm pack` 会先自动构建。
+- 浏览器插件仍以单个 `lib/client.js` 作为运行时入口，`src/` 与构建脚本不会打进安装包。
 
 ## 安装
 
